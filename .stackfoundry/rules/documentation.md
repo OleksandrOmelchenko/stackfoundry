@@ -18,7 +18,7 @@ lying. `stackfoundry volatile-facts <path>` reports the mechanical cases; every 
 
 | Kind | Where | Rule |
 |---|---|---|
-| **Living**: must stay true | specs, plans, READMEs, `.claude/rules/`, `CLAUDE.md` files, skills, agents | everything here applies |
+| **Living**: must stay true | specs, plans, READMEs, `.stackfoundry/rules/`, `CLAUDE.md` files, skills, agents | everything here applies |
 | **Snapshot**: records a moment | dated reports under `docs/` (bug reports, dependency, radar, performance) | counts and `file:line` are fine as that moment's anchor; never re-synced, except the anchor of a finding still open |
 | **Tracker**: per-row status | test designs; the findings of a bug report | status lives on each row; the summary lists **open ids**, never tallies |
 

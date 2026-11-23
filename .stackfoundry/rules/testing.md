@@ -2,9 +2,11 @@
 description: The testing rulebook for every suite — where an expected value may come from, test layers, doubles, design techniques, determinism, assertions, no-gaming rules, the assurance gate, mutation/property/a11y testing, flaky tests, smells, review verdicts and fixer classes.
 covers: where expected values come from, test layers, doubles, determinism, the assurance gate, flaky tests, review verdicts
 paths:
-  - "tests/**"
+  - "tests/test_*.py"
   - "fixtures/**"
   - "plugins/stackfoundry/evals/**"
+  - "tests/_support.py"
+  - "tests/__init__.py"
   - "docs/test-designs/**"
 ---
 
@@ -12,12 +14,12 @@ paths:
 
 One rulebook for every suite. Per-target facts (harness, base classes, commands, traps) live in
 `.stackfoundry/targets/<target>.md`; per-framework notes live in each tooling pack's rulebook
-(`.claude/rules/tooling-*.md`, section Testing). Not here.
+(`.stackfoundry/rules/tooling-*.md`, section Testing). Not here.
 
 ## 1. Oracles: where an expected value may come from
 
 - **Every expected value cites a source.** In precedence order: the specs under `docs/specifications/` →
-  the rulebooks in `.claude/rules/` → a generated contract (an API schema, generated client models, error types,
+  the rulebooks in `.stackfoundry/rules/` → a generated contract (an API schema, generated client models, error types,
   enums) → a declared contract in code (documentation comments, an interface's documented behaviour) → a
   bug-report finding → the user's answer. Cite it in the design row, or in a one-line comment when the test name
   does not make it obvious.
@@ -178,4 +180,4 @@ task, a bug report's resolution); cite it in the fix.
 
 ## 15. Framework notes
 
-Per framework, in its tooling pack's rulebook: [`tooling-unittest`](tooling-unittest.md) (the `unittest` suite under `tests/`), [`tooling-claude-plugin-eval`](tooling-claude-plugin-eval.md) (the eval cases under `plugins/stackfoundry/evals/`).
+Per framework, in its tooling pack's rulebook: [tooling-unittest](tooling-unittest.md), [tooling-claude-plugin-eval](tooling-claude-plugin-eval.md).

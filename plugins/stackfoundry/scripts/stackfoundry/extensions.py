@@ -176,6 +176,11 @@ def _rel(root: Path, file: str) -> str:
     except ValueError:
         raise ValueError(f"{file} is not inside {root}") from None
     if not _fork_ok(rel):
+        from .clients import AGENT_FORMATS
+        if any(rel.startswith(folder + "/") for folder, _ in AGENT_FORMATS.values()):
+            raise ValueError(f"{rel}: an agent kept only in an assistant's agents folder, which upgrades skip; to "
+                             f"have them merge it, move it to {MATERIALIZED_DIR.as_posix()}/ and run "
+                             f"`extensions base {MATERIALIZED_DIR.as_posix()}/<name>.md --from agents/<role>.md`")
         raise ValueError(f"{rel}: not an extension or materialized agent file")
     return rel
 

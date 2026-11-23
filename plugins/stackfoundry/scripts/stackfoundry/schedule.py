@@ -158,6 +158,9 @@ def main(args) -> int:
             print(f"{skill}: {state}")
             print("".join(f"  missing: {x}\n" for x in r["missing"]) + "".join(f"  denied: {x}\n" for x in r["denied"])
                   + "".join(f"  broad: {x['rule']} is allowed only through {x['by']}\n" for x in r["broad"]), end="")
+        if not result["recorded"]:
+            print("no scheduled skills recorded in this clone (`stackfoundry schedule rules --write` records them); "
+                  "name skills to check them")
         print("".join(f"stale: {x} (another plugin folder; `stackfoundry schedule rules --rewrite`)\n"
                       for x in result["stale"]), end="")
         return 0 if result["ok"] else 1
@@ -302,12 +305,16 @@ def _covered_by(needed: str, allow: list[str]) -> str | None:
 
 def check(root: Path, skills: list[str] | None = None, user: Path | None = None) -> dict:
     """Per skill: missing, denied and broadly covered rules; plus stale launcher rules anywhere."""
+    named = bool(skills)
     if not skills:
+        # With no names: the skills `schedule rules --write` recorded in this clone. None recorded means nothing is
+        # scheduled from here, which is not a failure; checking every schedulable skill would only list denials.
         recorded = [s for entry in load_state(root).values() if isinstance(entry, dict) for s in entry.get("skills") or []]
-        skills = list(dict.fromkeys(recorded)) or list(SKILLS)
+        skills = list(dict.fromkeys(recorded))
     allow, deny = _lists(root, user)
     current = f'Bash(sh "{launcher()}" *)'
-    out = {"skills": {}, "stale": [r for r in allow if LAUNCHER.match(r) and r != current]}
+    out = {"skills": {}, "stale": [r for r in allow if LAUNCHER.match(r) and r != current],
+           "recorded": named or bool(skills)}
     for skill in skills:
         missing, broad, denied = [], [], []
         for r in rules(root, skill):

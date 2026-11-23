@@ -25,18 +25,22 @@
       "id": "actions",
       "kind": "ci",
       "pack": "tooling-github-actions",
-      "pins": [{"file": ".github/workflows/ci.yml", "anchor": "uses: <owner>/<action>@<sha> # vX.Y.Z", "policy": "digest"}],
-      "discover": ["gh api repos/actions/checkout/releases/latest --jq .tag_name", "gh api repos/actions/setup-python/releases/latest --jq .tag_name", "gh api repos/actions/setup-node/releases/latest --jq .tag_name"],
-      "apply": "Replace the full commit SHA and its trailing version comment together; .github/dependabot.yml also opens these PRs",
+      "pins": [{"file": ".github/workflows/ci.yml", "anchor": "uses: <owner>/<action>@<sha> # vX.Y.Z", "policy": "digest"},
+               {"file": ".github/workflows/evals.yml", "anchor": "uses: <owner>/<action>@<sha> # vX.Y.Z", "policy": "digest"},
+               {"file": ".github/workflows/release.yml", "anchor": "uses: <owner>/<action>@<sha> # vX.Y.Z", "policy": "digest"}],
+      "discover": ["gh api repos/actions/checkout/releases/latest --jq .tag_name", "gh api repos/actions/setup-python/releases/latest --jq .tag_name", "gh api repos/actions/setup-node/releases/latest --jq .tag_name", "gh api repos/actions/upload-artifact/releases/latest --jq .tag_name"],
+      "apply": "Replace the full commit SHA and its trailing version comment together, in every workflow that uses the action; .github/dependabot.yml also opens these PRs",
       "gateTargets": ["cli", "plugin"]
     },
     {
       "id": "claude-cli",
       "kind": "tooling",
       "pack": "app-model-claude-code-plugin",
-      "pins": [{"file": ".github/workflows/ci.yml", "anchor": "npm install -g @anthropic-ai/claude-code@", "policy": "exact"}],
+      "pins": [{"file": ".github/workflows/ci.yml", "anchor": "npm install -g @anthropic-ai/claude-code@", "policy": "exact"},
+               {"file": ".github/workflows/evals.yml", "anchor": "npm install -g @anthropic-ai/claude-code@", "policy": "exact"}],
       "discover": ["npm view @anthropic-ai/claude-code version"],
-      "apply": "Edit the exact version in ci.yml (pinned so a CLI release cannot change what 'valid' means between two runs of the same commit)",
+      "apply": "Edit the exact version in ci.yml and evals.yml together (pinned so a CLI release cannot change what 'valid' means between two runs of the same commit)",
+      "chains": [{"name": "claude-cli", "members": [".github/workflows/ci.yml @anthropic-ai/claude-code@", ".github/workflows/evals.yml @anthropic-ai/claude-code@"]}],
       "gateTargets": ["plugin"],
       "outsideManifest": ["the developer's local claude used by .githooks/pre-commit is unpinned"]
     }

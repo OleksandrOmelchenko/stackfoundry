@@ -4,6 +4,8 @@ For each touched target, each entry in its `tests` list is selected when
   - the mode is `full`, or a changed file matches a `fullRunTriggers` glob (then every target's tests run); or
   - a changed file matches the entry's `paths` (the test files) or `covers` (the source it exercises); or
   - the entry declares neither, which means "run whenever the target changes".
+In an affected run an entry uses its `affectedCommand`; a `{files}` there becomes the changed files among the entry's
+`paths`, and when none of them changed the entry's whole `command` runs, with a note saying so.
 A changed source file that no selected entry covers is listed as **Uncovered**: untested, or reached in a way the
 mapping does not know. Either way it is reported, never hidden.
 """
@@ -16,6 +18,25 @@ from . import gitutil
 from .change_targets import classify, resolve_files
 from .globs import match_any
 from .profile import load_targets
+
+
+FILES = "{files}"
+
+
+def _quote(path: str) -> str:
+    return f'"{path}"' if any(c.isspace() for c in path) else path
+
+
+def _affected(test: dict, changed: list[str]) -> tuple[str, str | None]:
+    """(command, fallback note) for an affected run. `{files}` in affectedCommand becomes the changed files among the
+    entry's `paths`; with none of them changed (only covered source did), the whole entry runs instead."""
+    command = test.get("affectedCommand", test["command"])
+    if FILES not in command:
+        return command, None
+    own = [f for f in changed if match_any(f, test.get("paths", []))] if test.get("paths") else []
+    if not own:
+        return test["command"], f"no changed test file for {FILES}, so the whole suite runs"
+    return command.replace(FILES, " ".join(_quote(f) for f in own)), None
 
 
 def plan(data: dict, files: list[str], mode: str = "affected") -> dict:
@@ -40,9 +61,12 @@ def plan(data: dict, files: list[str], mode: str = "affected") -> dict:
             selectors = test.get("paths", []) + test.get("covers", [])
             hit = [f for f in changed if match_any(f, selectors)] if selectors else changed
             if effective == "full" or hit:
-                command = test["command"] if effective == "full" else test.get("affectedCommand", test["command"])
-                runs.append({"target": name, "test": test.get("name", "tests"), "kind": test.get("kind", ""),
-                             "command": command, "because": hit[:5] if effective != "full" else []})
+                command, fallback = (test["command"], None) if effective == "full" else _affected(test, changed)
+                run = {"target": name, "test": test.get("name", "tests"), "kind": test.get("kind", ""),
+                       "command": command, "because": hit[:5] if effective != "full" else []}
+                if fallback:
+                    run["fallback"] = fallback
+                runs.append(run)
                 covered.update(f for f in entry["files"] if match_any(f, test.get("covers") or target["paths"]))
         uncovered += [f for f in entry["files"] if f not in covered]
     return {"mode": effective, "reason": reason, "runs": runs, "uncovered": uncovered,
@@ -55,7 +79,8 @@ def render(p: dict) -> str:
         lines.append("No test runs selected.")
     for r in p["runs"]:
         why = f"  <- {', '.join(r['because'])}" if r["because"] else ""
-        lines.append(f"- [{r['target']}] {r['test']}: `{r['command']}`{why}")
+        note = f" ({r['fallback']})" if r.get("fallback") else ""
+        lines.append(f"- [{r['target']}] {r['test']}: `{r['command']}`{note}{why}")
     lines += ["", "Uncovered:" + (" none" if not p["uncovered"] else "")]
     lines += [f"- {f}" for f in p["uncovered"]]
     if p["unmapped"]:

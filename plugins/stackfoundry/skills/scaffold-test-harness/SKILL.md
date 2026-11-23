@@ -57,7 +57,8 @@ approved separately. Rules: `.stackfoundry/rules/testing.md` (§2 layers, §3 do
    restore, run again); pass three shuffled runs with different seeds; and make the coverage command produce a
    report. Confirm a filter that matches nothing does not report success.
 7. **Record.** Draft the changes to `.stackfoundry/targets.json` (`testPaths`, a `tests` entry with `name`,
-   `kind`, `command`, `affectedCommand`, `paths`, `covers`, `shuffle`, `coverage`; `gate.test` and
+   `kind`, `command`, `affectedCommand` (`{files}` stands for the changed test files, e.g. `pytest {files}`; no
+   other placeholder is filled), `paths`, `covers`, `shuffle`, `coverage`; `gate.test` and
    `gate.preconditions`), the target profile's *Where things are* section, and the pins in `ecosystems.json`.
    **Show the diff, ask, then apply.** Then `stackfoundry gate record` for each command proven here and
    `stackfoundry render-target <target> --write`, which renders the *Gate* section from `targets.json`. Check the mapping with

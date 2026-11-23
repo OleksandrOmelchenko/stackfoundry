@@ -30,7 +30,8 @@ stackfoundry select-tests [--mode affected|full] [--base <ref>] [--files a,b] [-
 ```
 
 Read-only. Keep only the runs of the targets named in the arguments (all touched targets when none). Show the user
-the mode and its reason, one line per run, the **Uncovered** list (changed code no selected suite covers: untested,
+the mode and its reason, one line per run (an affected run fills `{files}` in `affectedCommand`, or notes that it
+fell back to the whole suite), the **Uncovered** list (changed code no selected suite covers: untested,
 or reached in a way the mapping cannot see) and anything **Unmapped**. A touched target with no `tests` entry is
 reported as such, with `/stackfoundry:scaffold-test-harness <target>` as the follow-up; its `gate.test` runs instead
 when it has one.

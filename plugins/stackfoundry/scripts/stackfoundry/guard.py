@@ -3,6 +3,7 @@
 
 Decisions:
   - an edit or write of a file under a `generated` glob                      -> deny, with how to regenerate it;
+  - an edit of an assistant's copy of a canonical rulebook or team agent      -> deny, with its render command;
   - a shell command matching a `commands` pattern                            -> that entry's decision (deny | ask);
   - a git or gh write (commit, push, pull, config set, gh api -f…) while `git.writes` is "ask" or "deny"
                                                                               -> ask or deny (shellwords reads it);
@@ -270,6 +271,9 @@ def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
                     if isinstance(g, dict) and isinstance(g.get("glob"), str) and match(rel, g["glob"], CASE_INSENSITIVE_FS):
                         how = g.get("regenerate") or "regenerate it from its source"
                         return "deny", f"{rel} is generated ({g['glob']}); never hand-edit it. {how}."
+                copy = _rendered_copy(root, rel)
+                if copy:
+                    return "deny", copy
         return None
 
     cmd = call.command
@@ -289,7 +293,10 @@ def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
             if decision not in ("deny", "ask"):
                 decision = "ask"
             if best is None or STRICTNESS[decision] > STRICTNESS[best[0]]:
-                best = decision, c.get("reason", "blocked by the repo's guards.json")
+                # Patterns see the whole command, quoted text included (fail-closed): say so, so a match inside data
+                # is rephrased rather than worked around.
+                reason = c.get("reason", "blocked by the repo's guards.json")
+                best = decision, f"{reason} (the rule matched the command text, quoted parts included)"
             break  # the first matching rule of each file speaks for that file
         git = guards.get("git") or {}
         policy = git.get("writes", "allow")
@@ -300,6 +307,33 @@ def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
             and _git_or_gh_write(cmd, call.shell):
         return git_best
     return best
+
+
+def _rendered_copy(root: Path, rel: str) -> str | None:
+    """The deny reason when `rel` is an assistant's copy of a canonical rulebook or team agent: render-rule and
+    render-agent write those copies, so a hand edit is lost on the next render or reported as drift by sync. A stat
+    or two, and only for a path in an assistant's rules or agents folder. An agent kept only in an assistant's folder
+    has no canonical file and gets no opinion."""
+    from . import REFERENCE
+    from .clients import AGENT_FORMATS, CANONICAL_AGENTS, CANONICAL_RULES, RULE_FORMATS
+    low = rel.lower() if CASE_INSENSITIVE_FS else rel
+    for formats, canonical_dir, cmd in ((RULE_FORMATS, CANONICAL_RULES, "render-rule"),
+                                        (AGENT_FORMATS, CANONICAL_AGENTS, "render-agent")):
+        for client, (folder, suffix) in formats.items():
+            head, tail = (folder.lower(), suffix.lower()) if CASE_INSENSITIVE_FS else (folder, suffix)
+            if not (low.startswith(head + "/") and low.endswith(tail)):
+                continue
+            name = rel[len(folder) + 1:len(rel) - len(suffix)]
+            canonical = f"{canonical_dir}/{name}.md"
+            if "/" in name or not name or not (root / canonical).is_file():
+                continue
+            # A shared rulebook (a template in reference/rulebooks/) takes the repo's rules from its additions file.
+            shared = cmd == "render-rule" and (REFERENCE / "rulebooks" / f"{name}.md").is_file()
+            source = (f"{canonical_dir.rsplit('/', 1)[0]}/rulebook-additions/{name}.md, then `stackfoundry "
+                      f"render-rulebook {name} --write`" if shared else canonical)
+            return (f"{rel} is {client}'s copy of {canonical}; never hand-edit it. Edit {source}, then "
+                    f"`stackfoundry {cmd} {canonical} --client {client} --write`.")
+    return None
 
 
 def _git_or_gh_write(cmd: str, shell: str) -> bool:

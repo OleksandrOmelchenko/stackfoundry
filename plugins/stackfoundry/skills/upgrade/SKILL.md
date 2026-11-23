@@ -46,7 +46,10 @@ template has a newer version, and the action:
 | `replace` | untouched since generation and the template moved: regenerate and write (a target profile: `render-target --write`, which keeps its prose; an unmarked profile's first migration replaces the body under `## Stack` and `## Gate`, so show its `render-target --diff` in the one confirmation) |
 | `three-way merge, ask` | edited by the team and the template moved: show both, the user chooses |
 | `leave deleted` | the team deleted it: never recreate |
+| `re-render with render-rulebook --write (…)` | a shared rulebook behind its additions or the profile: re-render it, then its copies with `render-rule` |
 | `merge via extensions merge (materialized)` | the team owns it; the extensions step merges it with the new generic role |
+| `none (copy of .stackfoundry/agents/<name>.md; …)` | an assistant's copy of a materialized agent: re-rendered after its canonical file merges |
+| `none (materialized, kept only here; …)` | a team agent kept only in an assistant's agents folder: it has no base copy, so upgrades skip it |
 | `re-research via research-stack` | a researched file; content moves with research, not templates |
 | `none` | current |
 

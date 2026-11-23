@@ -29,6 +29,16 @@ no opinion (exit 0, no output); a pattern that is not a valid regex is skipped. 
 silently, which is why each rule gets a case that must trigger it. The guard is a guardrail against accidents, not
 a security boundary: a rephrased command slips past a regex.
 
+A pattern sees the **whole command text**, quoted strings and heredoc bodies included. That is deliberate: stripping
+quotes would let `bash -c "…"` past a deny. So a command that only mentions a guarded phrase as data (a test
+string, a commit message) is refused too, and the deny says the rule matched the command text. Rephrase that
+command; never build the phrase at run time to get past the rule. Anchor a pattern to where the command starts
+(`(?:^|[;&|]\s*)git\s+tag\b`) when a looser one keeps catching prose.
+
+Built in, not in `guards.json`: an edit of an assistant's copy of a canonical rulebook or team agent
+(`.claude/rules/<id>.md` when `.stackfoundry/rules/<id>.md` exists, `.claude/agents/<name>.md` beside
+`.stackfoundry/agents/<name>.md`, and each assistant's equivalent) is denied, with the render command to run.
+
 Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked example:
 `${CLAUDE_PLUGIN_ROOT}/reference/examples/guards.example.json`.
 

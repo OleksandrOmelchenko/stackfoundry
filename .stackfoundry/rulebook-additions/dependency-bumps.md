@@ -1,0 +1,4 @@
+---
+extraPaths:
+  - ".github/dependabot.yml"
+---

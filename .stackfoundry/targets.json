@@ -20,9 +20,10 @@
       },
       "tests": [
         {"name": "unittest", "kind": "unit", "command": "python -m unittest discover -s tests -t . -v",
-         "affectedCommand": "python -m unittest tests.<test_module> -v",
-         "paths": ["tests/**"],
-         "covers": ["plugins/stackfoundry/scripts/**", "plugins/stackfoundry/reference/**", "fixtures/**"]}
+         "affectedCommand": "python -m unittest {files} -v",
+         "paths": ["tests/test_*.py"],
+         "covers": ["plugins/stackfoundry/scripts/**", "plugins/stackfoundry/reference/**", "fixtures/**",
+                    "tests/_support.py", "tests/__init__.py"]}
       ],
       "profile": ".stackfoundry/targets/cli.md"
     },
@@ -31,7 +32,8 @@
       "summary": "The Claude Code plugin and its marketplace entry: skills, generic role agents, the reference method (layers, schemas, templates, trackers) and eval cases, used by developers running /stackfoundry:* in their own repos.",
       "paths": ["plugins/stackfoundry/skills/**", "plugins/stackfoundry/agents/**", "plugins/stackfoundry/reference/**",
                 "plugins/stackfoundry/evals/**", "plugins/stackfoundry/.claude-plugin/**", "plugins/stackfoundry/plugin.json", "plugins/stackfoundry/com.*/**", "plugins/stackfoundry/.cursor-plugin/**", "scripts/**", ".agents/plugins/**", ".github/plugin/**", ".cursor-plugin/**", "plugins/stackfoundry/*.md", ".claude-plugin/**"],
-      "testPaths": ["tests/test_reference.py", "tests/test_manifests.py", "tests/test_build_clients.py", "fixtures/**"],
+      "testPaths": ["tests/test_reference.py", "tests/test_manifests.py", "tests/test_build_clients.py", "fixtures/**",
+                    "plugins/stackfoundry/evals/**"],
       "packs": ["app-model-claude-code-plugin", "capability-claude-code-marketplace", "tooling-claude-plugin-eval", "tooling-unittest"],
       "exposure": "offline",
       "stakes": ["safety", "data-integrity"],
@@ -44,7 +46,8 @@
       },
       "tests": [
         {"name": "reference-and-manifests", "kind": "unit", "command": "python -m unittest tests.test_reference tests.test_manifests -v",
-         "paths": ["tests/test_reference.py", "tests/test_manifests.py"]},
+         "paths": ["tests/test_reference.py", "tests/test_manifests.py"],
+         "covers": ["plugins/stackfoundry/reference/**", "plugins/stackfoundry/.claude-plugin/**", ".claude-plugin/**"]},
         {"name": "plumbing", "kind": "contract", "command": "sh plugins/stackfoundry/scripts/stackfoundry.sh verify-plumbing plugins/stackfoundry",
          "covers": ["plugins/stackfoundry/skills/**", "plugins/stackfoundry/agents/**"]},
         {"name": "evals", "kind": "e2e", "command": "cd plugins/stackfoundry && claude plugin eval . --scaffold --runs 1 --no-publish --tag read-only",

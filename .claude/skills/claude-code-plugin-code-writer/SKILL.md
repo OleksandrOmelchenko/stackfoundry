@@ -10,11 +10,11 @@ authoritative; this skill is the decision procedure. Read them before editing.
 
 | Read first | Before touching |
 |---|---|
-| [`authoring`](../../rules/authoring.md) | anything under `plugins/` (the repo's own authoring rules) |
-| [`app-model-claude-code-plugin`](../../rules/app-model-claude-code-plugin.md) | `plugins/stackfoundry/skills/**`, `plugins/stackfoundry/agents/**`, `plugins/stackfoundry/reference/**`, `plugins/stackfoundry/hooks/**`, `plugins/stackfoundry/.claude-plugin/**` |
-| [`capability-claude-code-marketplace`](../../rules/capability-claude-code-marketplace.md) | `.claude-plugin/marketplace.json`, `docs/release.md` |
-| [`tooling-claude-plugin-eval`](../../rules/tooling-claude-plugin-eval.md) | `plugins/stackfoundry/evals/**`, `fixtures/**` |
-| [`tooling-unittest`](../../rules/tooling-unittest.md) | `tests/test_reference.py`, `tests/test_manifests.py` |
+| [`authoring`](../../../.claude/rules/authoring.md) | anything under `plugins/` (the repo's own authoring rules) |
+| [`app-model-claude-code-plugin`](../../../.claude/rules/app-model-claude-code-plugin.md) | `plugins/stackfoundry/skills/**`, `plugins/stackfoundry/agents/**`, `plugins/stackfoundry/reference/**`, `plugins/stackfoundry/hooks/**`, `plugins/stackfoundry/.claude-plugin/**` |
+| [`capability-claude-code-marketplace`](../../../.claude/rules/capability-claude-code-marketplace.md) | `.claude-plugin/marketplace.json`, `docs/release.md` |
+| [`tooling-claude-plugin-eval`](../../../.claude/rules/tooling-claude-plugin-eval.md) | `plugins/stackfoundry/evals/**`, `fixtures/**` |
+| [`tooling-unittest`](../../../.claude/rules/tooling-unittest.md) | `tests/test_reference.py`, `tests/test_manifests.py` |
 
 ## The decisions that go wrong most often
 

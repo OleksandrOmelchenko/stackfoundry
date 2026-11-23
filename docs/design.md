@@ -107,8 +107,9 @@ kept by hand:
   decides which assistant gets which copy, from `.stackfoundry/config.json`'s `clients`, and `outputs --check`
   lists the expected copies that are missing. Two settings narrow what is expected: `packRulebooks: "index"` keeps
   pack rulebooks out of the assistants' rules folders (the instruction block then always links
-  `.stackfoundry/rulebooks.md`), and a materialized agent the manifest records as `materialized` may live only in
-  an assistant's agents folder.
+  `.stackfoundry/rulebooks.md`, and a copy's links to a pack rulebook point at its canonical file), and a
+  materialized agent the manifest records as `materialized` may live only in an assistant's agents folder, where
+  upgrades leave it unmerged.
 
 The guard is one command for every assistant's pre-tool hook; it tells the assistant from the event's shape and
 answers in its format (see *Guards*).
@@ -160,6 +161,11 @@ profile means no opinion: the hook exits 0.
   whole-string patterns. The guard prevents accidents; it is not a security boundary.
 - **Nested files:** every `guards.json` from the call's folder up, plus the project root's, applies at once, and the
   strictest answer wins (`guard.py` `_chain`, `verdict`).
+- **Rendered copies:** with a `guards.json` present, an edit of an assistant's copy of a canonical rulebook or team
+  agent is denied with its render command, no glob needed (`guard.py` `_rendered_copy`). An agent kept only in an
+  assistant's folder has no canonical file, so it stays editable.
+- **Command patterns** match the whole command text, quotes included, so a phrase used as data is refused too. That
+  is the fail-closed side of the trade-off; the deny says so, and a looser match would let `bash -c "…"` through.
   - An edit is denied when any file's `generated` glob matches it, relative to that file's root.
   - Commands take the strictest matching rule, and `git.writes` the strictest policy.
   - A worktree, sample project or fixture adds its own rules, and an empty or broken nested file is skipped. Neither

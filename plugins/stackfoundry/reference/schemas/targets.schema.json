@@ -56,7 +56,7 @@
                 "name": {"type": "string"},
                 "kind": {"enum": ["unit", "integration", "component", "e2e", "ssr", "contract", "visual", "mutation", "other"]},
                 "command": {"type": "string", "description": "Full run of this suite."},
-                "affectedCommand": {"type": "string", "description": "Optional narrower command for an affected run."},
+                "affectedCommand": {"type": "string", "description": "Optional narrower command for an affected run. `{files}` is replaced with the changed files among `paths`; when none of them changed, `command` runs instead."},
                 "paths": {"type": "array", "items": {"type": "string"}, "description": "The suite's test files."},
                 "covers": {"type": "array", "items": {"type": "string"}, "description": "Source globs the suite exercises. Absent = the target's paths."},
                 "shuffle": {"type": "string", "description": "How to run it with a shuffled order and seed, for the assurance gate."},

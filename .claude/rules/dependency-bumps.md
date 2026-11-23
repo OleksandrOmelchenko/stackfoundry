@@ -3,7 +3,9 @@ description: How any version pin is bumped — classify patch/minor/major first,
 paths:
   - "plugins/stackfoundry/scripts/stackfoundry.sh"
   - ".githooks/pre-commit"
-  - ".github/workflows/*.yml"
+  - ".github/workflows/ci.yml"
+  - ".github/workflows/evals.yml"
+  - ".github/workflows/release.yml"
   - ".github/dependabot.yml"
 ---
 

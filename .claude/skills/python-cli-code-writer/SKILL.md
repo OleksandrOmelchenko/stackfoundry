@@ -10,11 +10,11 @@ this skill is the decision procedure. Read them before editing.
 
 | Read first | Before touching |
 |---|---|
-| [`language-python`](../../rules/language-python.md) | any `.py` file: encodings, 3.11 floor, subprocess, paths |
-| [`language-posix-sh`](../../rules/language-posix-sh.md) | `plugins/stackfoundry/scripts/stackfoundry.sh`, `.githooks/pre-commit`, `*.sh` |
-| [`app-model-python-cli`](../../rules/app-model-python-cli.md) | `plugins/stackfoundry/scripts/stackfoundry/*.py`, `plugins/stackfoundry/hooks/hooks.json`: subcommands, the guard's hook contract |
-| [`tooling-unittest`](../../rules/tooling-unittest.md) | `tests/**` |
-| [`tooling-github-actions`](../../rules/tooling-github-actions.md) | `.github/**` |
+| [`language-python`](../../../.claude/rules/language-python.md) | any `.py` file: encodings, 3.11 floor, subprocess, paths |
+| [`language-posix-sh`](../../../.claude/rules/language-posix-sh.md) | `plugins/stackfoundry/scripts/stackfoundry.sh`, `.githooks/pre-commit`, `*.sh` |
+| [`app-model-python-cli`](../../../.claude/rules/app-model-python-cli.md) | `plugins/stackfoundry/scripts/stackfoundry/*.py`, `plugins/stackfoundry/hooks/hooks.json`: subcommands, the guard's hook contract |
+| [`tooling-unittest`](../../../.claude/rules/tooling-unittest.md) | `tests/**` |
+| [`tooling-github-actions`](../../../.claude/rules/tooling-github-actions.md) | `.github/**` |
 
 ## The decisions that go wrong most often
 

@@ -192,14 +192,15 @@ def build() -> argparse.ArgumentParser:
 
     pk = sub.add_parser("pack", help="check a researched pack (read-only), or render its rulebook (writes only --out)")
     pk.add_argument("action", choices=["check", "render"])
-    pk.add_argument("pack", help="path to .stackfoundry/packs/<id>/pack.json")
+    pk.add_argument("pack", help="path to .stackfoundry/packs/<id>/pack.json, or its folder")
     pk.add_argument("--out", help="render: write the rulebook here instead of stdout")
     pk.add_argument("--json", action="store_true")
     pk.set_defaults(func=pack.main)
 
     pr = sub.add_parser("product", help="(read-only) check the product profile or a domain brief, or show their status")
     pr.add_argument("action", choices=["check", "status"])
-    pr.add_argument("file", nargs="?", help="check: .stackfoundry/product.json or .stackfoundry/domain/<id>.json")
+    pr.add_argument("file", nargs="?", help="check: .stackfoundry/product.json or .stackfoundry/domain/<id>.json "
+                                            "(default: the product profile and the brief its domainId names)")
     pr.add_argument("--root", help="status: repo root (default: the nearest folder with .stackfoundry/)")
     pr.set_defaults(func=product.main)
 

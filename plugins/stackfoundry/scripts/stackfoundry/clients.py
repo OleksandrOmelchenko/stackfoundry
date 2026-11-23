@@ -5,7 +5,8 @@ The one home of the per-assistant mapping in code (reference/clients.md is the p
     for the assistants a repo uses (`stackfoundry outputs`); `missing_copies(root)`: which of those copies are not
     there (`stackfoundry outputs --check`, read-only);
   - `render_rule(text, client)`: a canonical rulebook (`.stackfoundry/rules/<id>.md`, frontmatter `description` +
-    `paths`) in that assistant's path-scoped format (`stackfoundry render-rule`);
+    `paths`) in that assistant's path-scoped format (`stackfoundry render-rule`, which follows config.json
+    packRulebooks: with "index", links to a pack rulebook point at `.stackfoundry/rules/`);
   - `render_agent(text, client)`: a Claude Code agent file in that assistant's agent format
     (`stackfoundry render-agent`; scripts/build_clients.py uses it for the plugin's own agents).
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .frontmatter import split
 from .profile import PROFILE_DIR, find_root
@@ -116,8 +117,9 @@ def _yaml_plain_or_quoted(value: str) -> str:
     return value
 
 
-def render_rule(text: str, client: str) -> str:
-    """A canonical rulebook (frontmatter `description` and `paths`) in the assistant's path-scoped format."""
+def render_rule(text: str, client: str, pack_rulebooks: str = "copies") -> str:
+    """A canonical rulebook (frontmatter `description` and `paths`) in the assistant's path-scoped format.
+    `pack_rulebooks` is config.json's: with "index", links to a pack rulebook point at its canonical file."""
     fields, body, errors = split(text)
     if errors or not fields:
         raise ValueError("the rulebook needs frontmatter with description and paths" +
@@ -139,12 +141,20 @@ def render_rule(text: str, client: str) -> str:
         head = ["---", "trigger: glob", f"globs: {_yaml_str(', '.join(paths))}", f"description: {_yaml_str(desc)}"]
     else:
         raise ValueError(f"{client} has no path-scoped rules; it reads {CANONICAL_RULES}/ through its instruction file")
-    # The body is kept byte for byte, so a canonical rulebook already in Claude Code's form renders unchanged. Every
-    # assistant's folder sits as deep as the canonical one, so only links to a sibling rulebook (`tooling-x.md`)
-    # change: its copy there carries the assistant's suffix.
-    suffix = RULE_FORMATS[client][1]
-    if suffix != ".md":
-        body = SIBLING_LINK.sub(lambda m: f"]({m.group(1)}{suffix}{m.group(2) or ''})", body)
+    # The body is kept byte for byte except for links to a sibling rulebook (`tooling-x.md`), so with copies a
+    # canonical rulebook already in Claude Code's form renders unchanged. A sibling's copy carries the assistant's
+    # suffix; with packRulebooks "index" a pack rulebook has no copy, so its link goes to the canonical file.
+    folder, suffix = RULE_FORMATS[client]
+    up = "../" * len(PurePosixPath(folder).parts)
+
+    def link(m: re.Match) -> str:
+        rid, anchor = m.group(1), m.group(2) or ""
+        if pack_rulebooks == "index" and PACK_RULEBOOK.fullmatch(rid):
+            return f"]({up}{CANONICAL_RULES}/{rid}.md{anchor})"
+        return f"]({rid}{suffix}{anchor})"
+
+    if suffix != ".md" or pack_rulebooks == "index":
+        body = SIBLING_LINK.sub(link, body)
     return "\n".join(head + ["---"]) + "\n" + body.rstrip("\n") + "\n"
 
 
@@ -345,11 +355,13 @@ def main_outputs(args) -> int:
 
 
 def main_render(args, kind: str) -> int:
+    from . import config
     src = Path(args.source)
     text = src.read_text(encoding="utf-8-sig")
-    out = render_rule(text, args.client) if kind == "rule" else render_agent(text, args.client)
+    root = Path(args.root).resolve() if args.root else find_root(src.resolve().parent)
+    out = (render_rule(text, args.client, config.load(root)["packRulebooks"]) if kind == "rule"
+           else render_agent(text, args.client))
     if args.write:
-        root = Path(args.root).resolve() if args.root else find_root(src.resolve().parent)
         _write(root, rule_path(src, args.client) if kind == "rule" else agent_path(src, args.client), out)
     elif args.out:
         _write(Path.cwd(), args.out, out)

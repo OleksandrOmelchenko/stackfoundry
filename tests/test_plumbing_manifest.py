@@ -104,9 +104,10 @@ class PlumbingTests(unittest.TestCase):
 class ManifestTests(unittest.TestCase):
     def test_states_and_actions(self):
         template = "reference/detect-signals.json"  # exists in the plugin; no frontmatter -> version "1"
-        with TempRepo({"a.md": "one\n", "b.md": "two\n", "c.md": "three\n", "d.md": "four\n"}) as root:
+        agent = ".stackfoundry/agents/d.md"  # a materialized agent's canonical file, which extensions merge takes
+        with TempRepo({"a.md": "one\n", "b.md": "two\n", "c.md": "three\n", agent: "four\n"}) as root:
             manifest.record(root, ["a.md", "b.md", "c.md"], template, "generated")
-            manifest.record(root, ["d.md"], template, "materialized")
+            manifest.record(root, [agent], template, "materialized")
             write(root, {"b.md": "edited\n"})
             (root / "c.md").unlink()
             # A CRLF checkout of an untouched file is not an edit.
@@ -115,7 +116,7 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(rows["a.md"]["state"], "untouched")
             self.assertEqual(rows["b.md"]["state"], "edited")
             self.assertEqual(rows["c.md"]["state"], "deleted")
-            self.assertEqual(rows["d.md"]["action"], "merge via extensions merge (materialized)")
+            self.assertEqual(rows[agent]["action"], "merge via extensions merge (materialized)")
 
             # Simulate a newer template version: untouched -> replace, edited -> ask.
             data = json.loads((root / ".stackfoundry/manifest.lock.json").read_text(encoding="utf-8"))

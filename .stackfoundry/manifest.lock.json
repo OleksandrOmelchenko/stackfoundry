@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "0.5.0",
+  "pluginVersion": "0.6.0",
   "files": {
     ".claude/CLAUDE.md": {
       "template": "reference/templates/instructions-block.md",
@@ -76,14 +76,14 @@
     },
     ".claude/skills/claude-code-plugin-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "3",
-      "sha256": "22cf5cb2aa3f20491c74b589e146e5449f288edac870accb2d4d03c88a7cd8fb",
+      "templateVersion": "4",
+      "sha256": "3e2bf55fece8529ddfa99144e114d6983544be1955b25c55176cfb857b4eeeac",
       "kind": "generated"
     },
     ".claude/skills/python-cli-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "3",
-      "sha256": "acdada1389a4429f208f590db0a99cfde3fe58d49923f77b9dededccc1cb5b6c",
+      "templateVersion": "4",
+      "sha256": "d3cab7ff3b95366009edbcd85f3e98f37d163276c9fab83531a36c4ff8843758",
       "kind": "generated"
     },
     ".stackfoundry/config.json": {
@@ -95,7 +95,7 @@
     ".stackfoundry/ecosystems.json": {
       "template": "profile",
       "templateVersion": "profile",
-      "sha256": "a2f344542f382bc6f38b73114460547e39739cb51ce65a32a7c1e8d86a3abadf",
+      "sha256": "3f5305161d249a2c303c62ee5979637e2282c77ad462a47de7b1f145d95ed85e",
       "kind": "generated"
     },
     ".stackfoundry/gates.json": {
@@ -107,7 +107,7 @@
     ".stackfoundry/guards.json": {
       "template": "profile",
       "templateVersion": "profile",
-      "sha256": "87b294f5d332e4cef3aa2e40480635b8aae761a8a3bb90bc6100ee2cf7c77ba5",
+      "sha256": "2e847a2ac7e29bf3303c05ac5e741f5512d825b5daef703ac6cf6c45e5a20a78",
       "kind": "generated"
     },
     ".stackfoundry/packs/app-model-claude-code-plugin/pack.json": {
@@ -191,13 +191,16 @@
     ".stackfoundry/rules/dependency-bumps.md": {
       "template": "reference/rulebooks/dependency-bumps.md",
       "templateVersion": "2",
-      "sha256": "eb6da8f119013476eb988be5450c3dc7de57fc3c35699e70c17c8bbc1b8e92bb",
-      "kind": "generated"
+      "sha256": "2fa4db2393715b23ab72be01e01b272bbbfcc2455574ea30dbb6a0c912a63688",
+      "kind": "generated",
+      "additions": {
+        ".stackfoundry/rulebook-additions/dependency-bumps.md": "a7e4596f594e5477f806b3e6846682161a50662164aeaee89f9ed5e185553e14"
+      }
     },
     ".stackfoundry/rules/documentation.md": {
       "template": "reference/rulebooks/documentation.md",
       "templateVersion": "2",
-      "sha256": "c4cb8d74e981eb80f298d85e864b6b17012ddb202c092db9135aa0535846fc99",
+      "sha256": "9e83d1ba9d86bed2e551661e571427cd43f6e3b6d2652561e7b9ff1c2410fca1",
       "kind": "generated"
     },
     ".stackfoundry/rules/language-posix-sh.md": {
@@ -215,7 +218,7 @@
     ".stackfoundry/rules/testing.md": {
       "template": "reference/rulebooks/testing.md",
       "templateVersion": "2",
-      "sha256": "0db922ab6e313e9943ada564cbe93a7a334842f93ad72b0eaea825be84384ec1",
+      "sha256": "1ee03a926e39044b035295add47de57a314c2bc51e21b961d64122bf930c0893",
       "kind": "generated"
     },
     ".stackfoundry/rules/tooling-claude-plugin-eval.md": {
@@ -239,7 +242,7 @@
     ".stackfoundry/targets.json": {
       "template": "profile",
       "templateVersion": "profile",
-      "sha256": "ccca3123dd64534baca2fb11c25e4cb057187454580eda2e4d9f116726f0a40d",
+      "sha256": "69da2c9840c00c36d1b3342465815bef7135bee3a6e445c9911c9832baea657f",
       "kind": "generated"
     },
     ".stackfoundry/targets/cli.md": {
@@ -256,8 +259,8 @@
     },
     "docs/bug-reports/README.md": {
       "template": "reference/trackers/bug-reports-README.md",
-      "templateVersion": "1",
-      "sha256": "e292fe742e62c6b59bff8223bfede0ecafce71a2372ab4a88d56492d50958b0d",
+      "templateVersion": "2",
+      "sha256": "c33c1014a45b7447ca44a947b9b3babf705cf1cd6ba8cb35c4e11d90e21f054e",
       "kind": "generated"
     },
     "docs/dependency-reports/README.md": {

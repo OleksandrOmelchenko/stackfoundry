@@ -149,9 +149,21 @@ def main(args) -> int:
         root = Path(args.root).resolve() if args.root else find_root(Path.cwd())
         print(json.dumps(status(root), indent=2, ensure_ascii=False))
         return 0
-    if not args.file:
+    if args.file:
+        return 1 if _check_file(Path(args.file)) else 0
+    # No file: the product profile and, when it names one that exists, its domain brief.
+    root = Path(args.root).resolve() if args.root else find_root(Path.cwd())
+    if not (root / PRODUCT).is_file():
         raise ValueError("check needs a file: .stackfoundry/product.json or .stackfoundry/domain/<id>.json")
-    path = Path(args.file)
+    failed = _check_file(root / PRODUCT)
+    domain_id = _load(root / PRODUCT).get("domainId")
+    if isinstance(domain_id, str) and KEBAB.fullmatch(domain_id) and (root / DOMAIN_DIR / f"{domain_id}.json").is_file():
+        failed = _check_file(root / DOMAIN_DIR / f"{domain_id}.json") or failed
+    return 1 if failed else 0
+
+
+def _check_file(path: Path) -> bool:
+    """Print one file's errors and warnings; True when it has errors."""
     data = _load(path)
     is_domain = "capabilities" in data or path.parent.name == DOMAIN_DIR.name
     errors, warnings = (check_domain if is_domain else check_product)(data)
@@ -161,4 +173,4 @@ def main(args) -> int:
         print(f"warning: {w}")
     kind = "domain brief" if is_domain else "product"
     print(f"{kind} {data.get('id') or data.get('name') or path.name}: {len(errors)} error(s), {len(warnings)} warning(s)")
-    return 1 if errors else 0
+    return bool(errors)

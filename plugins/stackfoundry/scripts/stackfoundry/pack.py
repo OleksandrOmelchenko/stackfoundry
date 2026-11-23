@@ -277,6 +277,8 @@ def render(pack: dict) -> str:
 
 def main(args) -> int:
     path = Path(args.pack)
+    if path.is_dir():  # a pack folder names its pack.json
+        path = path / "pack.json"
     try:
         pack = load(path)
     except (OSError, ValueError) as exc:

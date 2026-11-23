@@ -4,7 +4,9 @@ covers: classifying patch, minor and major bumps, lock-step chains, release sour
 paths:
   - "plugins/stackfoundry/scripts/stackfoundry.sh"
   - ".githooks/pre-commit"
-  - ".github/workflows/*.yml"
+  - ".github/workflows/ci.yml"
+  - ".github/workflows/evals.yml"
+  - ".github/workflows/release.yml"
   - ".github/dependabot.yml"
 ---
 

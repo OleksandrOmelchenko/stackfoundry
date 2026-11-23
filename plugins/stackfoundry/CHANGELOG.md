@@ -6,6 +6,43 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+### Fixed
+
+- **Pack links in index mode.** With `packRulebooks: "index"`, `render-rule` copied a shared rulebook's links to
+  pack rulebooks (the testing rulebook's `tooling-*.md` list) unchanged, so in each assistant's copy they pointed
+  at files that are not there. They now point at `.stackfoundry/rules/<id>.md`. `sync` sees affected copies as
+  differing from their render and re-renders them.
+- **`manifest diff` no longer sends an assistant-only agent to `extensions merge`.** A materialized agent kept only
+  in an assistant's agents folder was routed to "merge via extensions merge", which refuses it. It now reads
+  `none (materialized, kept only here; upgrades skip it)`, and an assistant's copy of a canonical
+  `.stackfoundry/agents/` file reads `none (copy of …; re-rendered after its merge)`. `extensions merge` on such a
+  file says how to make it mergeable (move it to `.stackfoundry/agents/` and run `extensions base`).
+- **`manifest diff` sees a shared rulebook the profile moved past.** An untouched testing, documentation,
+  dependency-bumps or benchmarking rulebook that no longer equals its render from today's profile (test paths, pins,
+  tooling packs) reads `re-render with render-rulebook --write (the profile changed)`; before, only a template bump or
+  changed additions showed. `sync`'s drift row and `upgrade`'s action table name it.
+- **The testing rulebook's framework notes list only test tooling.** A tooling pack is linked when its rulebook paths
+  overlap a test path of a target that uses it, so a CI pack is no longer offered as a test framework. A pack whose
+  `pack.json` has no `rulebookPaths` is still linked.
+- `pack check|render` take a pack's folder as well as its `pack.json`; a folder used to fail with a raw read error.
+
+### Changed
+
+- **`affectedCommand` takes `{files}`.** `select-tests` replaces it with the changed files among the entry's `paths`;
+  when none of them changed, the entry's whole `command` runs and the run says so. Any other placeholder was passed
+  through as written and reached the test runner unfilled.
+- **`sync` checks CI and automation files against the ecosystem pins**: a workflow or update-automation file that
+  pins versions no ecosystem lists is a drift row, so a bump no longer leaves a second copy of a pin behind.
+- **The guard denies hand-edits to an assistant's copy** of a canonical rulebook or team agent (`.claude/rules/<id>.md`
+  beside `.stackfoundry/rules/<id>.md`, and each assistant's equivalent), naming the render command; a shared
+  rulebook's reason points at its additions file. Built in wherever a `guards.json` exists; an agent kept only in an
+  assistant's folder stays editable.
+- A command rule's deny or ask now says the rule matched the command text, quoted parts included; `configure-guards`
+  explains why matching stays fail-closed and how to anchor a pattern.
+- `product check` with no file checks `product.json` and the domain brief its `domainId` names.
+- `schedule check` with no skill names checks only the skills recorded in this clone; with none recorded it says so
+  and exits 0 instead of reporting every schedulable skill as denied. Its JSON has `recorded`.
+
 ## [0.6.0] - 2026-11-19
 
 ### Added

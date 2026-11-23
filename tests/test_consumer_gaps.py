@@ -1,4 +1,4 @@
-"""Gaps a consuming repo hit while handing its own tooling to the plugin (P1-P7), one class per gap."""
+"""Gaps a consuming repo hit while handing its own tooling to the plugin (P1-P9), one class per gap."""
 from __future__ import annotations
 
 import json
@@ -299,7 +299,74 @@ class ExpectedCopiesTests(unittest.TestCase):
         self.assertEqual(ask[0], "ask")
 
 
-ORACLES = "Oracles: where an expected value may come from"
+LINKED = RULE.format(title="Testing") + ("\nNotes: [`tooling-unittest`](tooling-unittest.md#testing), "
+                                         "[docs](documentation.md).\n")
+
+
+class IndexModeLinkTests(unittest.TestCase):
+    """P8: with packRulebooks "index" a pack rulebook has no assistant copy, so a copy links its canonical file."""
+
+    def test_index_mode_points_pack_links_at_the_canonical_file(self):
+        from stackfoundry.clients import render_rule
+        for client, suffix in (("claude-code", ".md"), ("copilot", ".instructions.md"), ("cursor", ".mdc")):
+            with self.subTest(client=client):
+                text = render_rule(LINKED, client, "index")
+                self.assertIn("](../../.stackfoundry/rules/tooling-unittest.md#testing)", text)
+                self.assertIn(f"](documentation{suffix})", text)  # a shared rulebook keeps its copy beside it
+
+    def test_copies_mode_is_unchanged(self):
+        from stackfoundry.clients import render_rule
+        self.assertEqual(render_rule(LINKED, "claude-code"), LINKED)
+        self.assertIn("](tooling-unittest.instructions.md#testing)", render_rule(LINKED, "copilot"))
+
+    def test_render_rule_follows_the_repo_config(self):
+        for mode, link in (("index", "](../../.stackfoundry/rules/tooling-unittest.md#testing)"),
+                           ("copies", "](tooling-unittest.md#testing)")):
+            files = _profile(mode)
+            files[".stackfoundry/rules/testing.md"] = LINKED
+            with self.subTest(mode=mode), TempRepo(files) as root:
+                r = run_cli(["render-rule", str(root / ".stackfoundry/rules/testing.md"), "--client", "claude-code",
+                             "--root", str(root)])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(link, r.stdout)
+
+
+class MaterializedDiffTests(unittest.TestCase):
+    """P9: `manifest diff` routes to `extensions merge` only what that command accepts."""
+
+    def action(self, files: dict[str, str], rel: str) -> str:
+        from stackfoundry import manifest
+        with TempRepo(files) as root:
+            manifest.record(root, [rel], "agents/bug-hunter.md", "materialized")
+            row = next(r for r in manifest.diff(root) if r["file"] == rel)
+        self.assertFalse(row["outdated"])
+        return row["action"]
+
+    def test_canonical_agent_merges(self):
+        files = {".stackfoundry/agents/web-bug-hunter.md": MATERIALIZED}
+        self.assertEqual(self.action(files, ".stackfoundry/agents/web-bug-hunter.md"),
+                         "merge via extensions merge (materialized)")
+
+    def test_assistant_copy_of_a_canonical_agent_is_re_rendered_after_its_merge(self):
+        files = {".stackfoundry/agents/web-bug-hunter.md": MATERIALIZED,
+                 ".claude/agents/web-bug-hunter.md": MATERIALIZED}
+        self.assertEqual(self.action(files, ".claude/agents/web-bug-hunter.md"),
+                         "none (copy of .stackfoundry/agents/web-bug-hunter.md; re-rendered after its merge)")
+
+    def test_assistant_only_agent_is_skipped(self):
+        files = {".claude/agents/web-bug-hunter.md": MATERIALIZED}
+        self.assertEqual(self.action(files, ".claude/agents/web-bug-hunter.md"),
+                         "none (materialized, kept only here; upgrades skip it)")
+
+    def test_extensions_merge_refusal_says_how_to_make_it_mergeable(self):
+        with TempRepo({".claude/agents/web-bug-hunter.md": MATERIALIZED}) as root:
+            r = run_cli(["extensions", "merge", str(root / ".claude/agents/web-bug-hunter.md"), "--root", str(root)])
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("upgrades skip", r.stderr)
+        self.assertIn(".stackfoundry/agents/", r.stderr)
+
+
+ORACLES ="Oracles: where an expected value may come from"
 ADDITION = (f"---\nextraPaths:\n  - \"web/e2e/**\"\n---\n\n## {ORACLES}\n\n- **Repo rule.** Prices come from the price list."
             "\n\n## Determinism\n\n- **Repo clock.** Use the shop's fake clock.\n")
 

@@ -81,10 +81,34 @@ def _globs(what: str, targets: dict, ecosystems: dict) -> list[str]:
     raise ValueError(f"unknown list placeholder: line per {what}")
 
 
-def _tooling_links(targets: dict) -> str:
-    packs = _dedupe([p for t in targets["targets"] if t.get("tests") or t.get("testPaths")
-                     for p in t.get("packs", []) or [] if p.startswith("tooling-")])
-    return ", ".join(f"[{p}]({p}.md)" for p in packs) or "none researched yet"
+def _overlap(a: str, b: str) -> bool:
+    """Whether two globs can name files in the same folder: their static folders are equal or one holds the other.
+    A glob with no static folder (`*.py`, `**/t.py`) overlaps everything."""
+    fa, fb = _static_folder(a), _static_folder(b)
+    return not fa or not fb or fa == fb or fa.startswith(fb + "/") or fb.startswith(fa + "/")
+
+
+def _tooling_links(root: Path, targets: dict) -> str:
+    """A link per tooling pack the tests use: one whose rulebook paths overlap a test path of a target that lists it
+    (its testPaths and every tests[].paths), so a CI or build pack is not offered as a test framework. A pack with no
+    readable rulebookPaths is kept, so a link never drops silently."""
+    packs: list[str] = []
+    for t in targets["targets"]:
+        tests = list(t.get("testPaths", []) or []) + [g for e in t.get("tests", []) or [] if isinstance(e, dict)
+                                                       for g in e.get("paths", []) or []]
+        if not (tests or t.get("tests")):
+            continue
+        for p in t.get("packs", []) or []:
+            if not p.startswith("tooling-"):
+                continue
+            try:
+                paths = load_json(root / PROFILE_DIR / "packs" / p / "pack.json").get("rulebookPaths")
+            except (OSError, ValueError, ProfileError):
+                paths = None
+            if not isinstance(paths, list) or not paths or not tests \
+                    or any(_overlap(r, g) for r in paths if isinstance(r, str) for g in tests):
+                packs.append(p)
+    return ", ".join(f"[{p}]({p}.md)" for p in _dedupe(packs)) or "none researched yet"
 
 
 def addition_path(name: str) -> str:
@@ -211,7 +235,7 @@ def render(root: Path, name: str) -> tuple[str, str]:
         return "\n".join(f'  - "{g}"' for g in _minimal(globs))
 
     text = LIST.sub(fill_list, body.lstrip("\n"))
-    text = text.replace(TOOLING_LINKS, _tooling_links(targets))
+    text = text.replace(TOOLING_LINKS, _tooling_links(root, targets))
     text = text.replace("{{docsRoot}}", docs_root).replace("{{deferredFile}}", deferred)
     left = sorted(set(re.findall(r"\{\{[^}]*\}\}", text)))
     if left:

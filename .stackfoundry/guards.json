@@ -17,6 +17,16 @@
       "reason": "Release tags (stackfoundry--v<version>) are the owner's (.claude/CLAUDE.md, docs/release.md). Use 'claude plugin tag plugins/stackfoundry --dry-run' to check and leave tagging to the owner."
     },
     {
+      "pattern": "(?:^|[;&|(]\\s*)git(?:\\s+-C\\s+\\S+)?\\s+tag\\s+(?!-l\\b|--list\\b)[^;&|]*\\bstackfoundry--v",
+      "decision": "deny",
+      "reason": "Release tags (stackfoundry--v<version>) are the owner's (.claude/CLAUDE.md, docs/release.md): never create, move or delete one."
+    },
+    {
+      "pattern": "(?:^|[;&|(]\\s*)git(?:\\s+-C\\s+\\S+)?\\s+push\\b[^;&|]*(?:--tags\\b|--follow-tags\\b|\\bstackfoundry--v|refs/tags/)",
+      "decision": "deny",
+      "reason": "Pushing tags publishes a release, and release tags (stackfoundry--v<version>) are the owner's (.claude/CLAUDE.md, docs/release.md). Push the branch alone."
+    },
+    {
       "pattern": "\\bclaude\\s+plugin\\s+eval\\b",
       "decision": "ask",
       "reason": "Each eval case runs fresh claude -p sessions and spends real tokens (CONTRIBUTING.md, plugins/stackfoundry/evals/README.md). Ask first and say which cases."
@@ -29,6 +39,6 @@
   ],
   "git": {
     "writes": "allow",
-    "reason": "Git writes (commit, push, pull request, branch) happen when the user asks for them in plain language; that request is the permission, so the guard does not ask again. Release tags stay the owner's (the plugin-tag command rule above)."
+    "reason": "Git writes (commit, push, pull request, branch) happen when the user asks for them in plain language; that request is the permission, so the guard does not ask again. Release tags stay the owner's (the tag and tag-push rules above)."
   }
 }
