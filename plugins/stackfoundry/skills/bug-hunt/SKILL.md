@@ -1,7 +1,7 @@
 ---
 name: bug-hunt
 description: Multi-agent bug hunt over one target — one hunter per bug category, every 🔴/🟡 finding refuted before it counts — saved as a tracked bug report. Use for "find bugs in X", a deep sweep, or a pre-commit diff hunt.
-argument-hint: "[<target>] [diff [--base <ref>] | <area path>] [--into <report>]"
+argument-hint: "[<target>] [diff [--base <ref> | --files <a,b,…>] | <area path>] [--into <report>]"
 ---
 
 # Bug hunt
@@ -29,6 +29,8 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
   uncommitted tree and hunt each touched code target in diff mode; nothing changed → list the names and ask.
 - **Mode**: **sweep** (default: the whole target) · **area** (a path under the target's `paths`) · **diff**
   (`diff [--base <ref>]`: the changed files and what they reach; nothing changed in the target → say so, stop).
+  `diff --files <a,b,…>` takes the changed files from that list instead of git (fix-loop passes the files one round
+  of fixes changed).
 - **`--into <report>`**: merge into that report instead of starting a dated one (quality-sweep uses it).
 - **Effort**: the user's words win ("quick look", "thorough audit"); otherwise the repo's `defaultEffort`
   setting (`stackfoundry config defaultEffort`). quick → diff or area scope, one refutation vote · standard → the
@@ -43,14 +45,16 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
    (category, pack, one-line *Look for*) before fanning out. A pack without a rulebook is named as missing
    (`/stackfoundry:research-stack`), never filled from memory.
 2. **Read prior findings first.** The target's reports under `<docsRoot>/bug-reports/` (`docsRoot` from
-   `stackfoundry config docsRoot`, default `docs`). Reconcile, don't re-file: skip ✅ FIXED and 🚫 WONT-FIX (flag a marker the code
+   `stackfoundry config docsRoot`, default `docs`). Reconcile, don't re-file: skip ✅ FIXED and 🚫 WONT-FIX (flag a
+   marker the code
    contradicts), hand ⬜ OPEN and ⚠️ PARTIAL ones to the hunter of their category to re-confirm, and spend the hunt
    on new defects. Decide now whether this run updates the latest report of the same scope or starts a new one.
 3. **Scope.** Sweep → the target's `paths`; area → that subtree; diff → `stackfoundry change-targets [--base
-   <ref>] --json`, this target's `files`. Drop `generated` paths (a hand edit to one is itself a finding).
+   <ref> | --files <a,b,…>] --json`, this target's `files`. Drop `generated` paths (a hand edit to one is itself a finding).
 4. **Gate once, centrally.** Run the target's `gate.lint` and `gate.build` (quick: lint only). Meet the target
    profile's gate preconditions first; ask before stopping anything you did not start. Lint output is ground truth
-   for mechanical rules.
+   for mechanical rules. The hunt is read-only on code: never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`).
 5. **Fan out.** One `bug-hunter` per category, **all in one message**. Brief per the authoring contract:
    `target`, `scope`, `category` (exactly one), `mode`, `prior:` the reconciled findings of that category,
    `gate:` the step-4 result, `concurrency: read-only, do not build`. Never the author's intent. A target with
@@ -82,7 +86,8 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
 
 ## Tooling
 
-- `Bash`: `stackfoundry change-targets`, the target's lint and build, `stackfoundry tracker check`, `stackfoundry today`.
+- `Bash`: `stackfoundry change-targets`, the target's lint and build, `stackfoundry tracker check`, `stackfoundry
+  today`.
 - `Agent` with `subagent_type: "stackfoundry:bug-hunter"`: one per category in a single message, then the
   refutation votes in a single message.
 - `Read`/`Grep`/`Glob` for the profile, rulebooks, prior reports and quick refutations.

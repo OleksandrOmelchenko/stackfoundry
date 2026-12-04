@@ -1,0 +1,24 @@
+:root {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+  --color-accent: #0b5fff;
+  --color-focus-ring: #0b5fff;
+  --space-2: 0.5rem;
+  --motion-duration-short: 120ms;
+  --motion-duration-medium: 240ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme="dark"] {
+  --color-surface: #121212;
+  --color-text: #f2f2f2;
+  --color-accent: #7aa7ff;
+  --color-focus-ring: #7aa7ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-short: 0ms;
+    --motion-duration-medium: 0ms;
+  }
+}

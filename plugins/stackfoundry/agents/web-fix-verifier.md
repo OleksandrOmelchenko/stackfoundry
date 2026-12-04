@@ -44,7 +44,9 @@ No `targets.json` or no entry for the target: say so in one line ("run `/stackfo
    screens that copy the pattern; the shapes a template or a client parses.
 4. **Adversarial break** with the rulebooks' Bug categories, the finding's category first: navigate away mid-request,
    double-click, resubmit after an error, switch locale, reload, open the same record twice, slow network order.
-5. **Gate**: the target's `gate` commands (build, lint, type-check, tests), as `concurrency:` permits. A fix in a
+5. **Gate**: the target's `gate` commands (build, lint, type-check, tests), as `concurrency:` permits, and
+   never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). A fix in a
    red gate is never CONFIRMED. Unmet preconditions go under Not covered.
 6. **Live repro**, when the bug is visible in a browser and static reasoning plus the gate do not settle it:
    - The app must already be served; its URL comes from the dispatch's `session:` line, else the target profile.

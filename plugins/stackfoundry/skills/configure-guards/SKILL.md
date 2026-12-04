@@ -88,7 +88,9 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
    only when every case passes. Then re-run one positive case with `CLAUDE_PROJECT_DIR` set to the repo root to
    prove the saved file loads. The hook reads the file on every call, so nothing needs a restart.
 6. **Keep the two lists aligned.** A glob added to `guards.json` → `generated` belongs in `targets.json` →
-   `generated` too, so reviewers and `change-targets` skip it: offer to add it.
+   `generated` too, so reviewers and `change-targets` skip it: offer to add it. A glob added there feeds the code
+   writers of the targets it falls under (their regenerate hints): regenerate them by
+   `${CLAUDE_PLUGIN_ROOT}/reference/regenerating-code-writers.md`.
 7. **Offer ask rules for the control plane** (when `clients` includes `claude-code`, and they are not there yet).
    - **The question, once:** should the main session also prompt before changing `guards.json` and extensions?
      The guard's role rules already ask before a subagent changes them; these rules cover the session itself.
@@ -100,8 +102,8 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
 
 ## Boundaries
 
-- Writes only `guards.json`, plus `targets.json` → `generated` and the `.claude/settings.json` ask rules (step 7)
-  when the user agrees, and scratch files.
+- Writes only `guards.json`, plus `targets.json` → `generated` with the code writers it feeds (step 6) and the
+  `.claude/settings.json` ask rules (step 7) when the user agrees, and scratch files.
 - Never loosens a guard (removes a rule, turns `deny` into `ask`, relaxes the git policy) unless the user asked
   for that change in this turn.
 - `/stackfoundry:upgrade` treats an edited `guards.json` as the team's: it proposes merges, never overwrites.

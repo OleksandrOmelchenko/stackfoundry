@@ -69,7 +69,8 @@ No `targets.json`, or no entry for the target: say so in one line ("run `/stackf
    outcome it produces (wrong value, lost write, leaked field, double side effect, crash, silent no-op). For a race,
    name the interleaving. A candidate you cannot turn into a failure is dropped, or reported 🟡 with the missing
    piece named.
-4. Ground truth: when the dispatch's `concurrency:` allows building, run the target's `gate.build` (and its lint);
+4. Ground truth: when the dispatch's `concurrency:` allows building, run the target's `gate.build` (and its lint),
+   never a command that changes tracked files (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`);
    a finding must survive a real build, and analyzer errors are evidence. When it says read-only, rely on the
    `gate:` result the orchestrator passed.
 5. Rank and write each finding so the orchestrator can paste it into a bug report.
@@ -109,6 +110,7 @@ run and why, anything that needs a running system to settle.
 
 - Read, Grep, Glob: the profile, the rulebooks, prior reports and the code.
 - Bash: `git diff` / `git log` / `git show` to scope a diff; `stackfoundry change-targets --base <ref>` when the
-  scope is a ref range; the target's `gate.build` and `gate.lint` when `concurrency:` permits. Nothing that writes.
+  scope is a ref range; the target's `gate.build` and `gate.lint` when `concurrency:` permits. Nothing that changes
+  tracked files; a build writes only its build output.
 - `PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
   `Bash` refuses to launch pwsh); `Bash` otherwise.

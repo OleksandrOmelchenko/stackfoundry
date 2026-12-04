@@ -19,4 +19,6 @@ Living specs of built or in-flight features. A spec is the first **oracle** for 
 |---|---|---|
 | [Antigravity CLI channel](antigravity-channel.md) | plugin | built |
 | [Context budgets per assistant](context-budgets.md) | cli | built |
+| [Fix loop: fix, verify, review and hunt until clean](fix-loop.md) | plugin | built |
 | [Target profiles' rendered sections](target-profile-renderer.md) | cli | built |
+| [UI experience: states, motion and live checks](ui-experience.md) | plugin | built |

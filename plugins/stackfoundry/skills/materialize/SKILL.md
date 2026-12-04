@@ -30,7 +30,7 @@ template, and renders it for each assistant the repo uses. From then on the team
 - **Target**: a `name` in `.stackfoundry/targets.json`. Unknown or absent → list the names and ask.
 - **Role**: a plugin agent that orchestrators dispatch **per target** (its dispatch brief carries `target:`), such
   as `bug-hunter`, `fix-verifier`, `web-fix-verifier`, `test-designer`, `test-writer`, `test-reviewer`,
-  `test-fixer`, `performance-reviewer`, `security-reviewer`, `code-verifier`, `debugger`. The plugin's
+  `test-fixer`, `performance-reviewer`, `security-reviewer`, `code-verifier`, `debugger`, `ui-craft-reviewer`. The plugin's
   `agents/` folder is the current list. A cross-target role (`change-reviewer`, the semantics reviewers, the docs
   roles, `test-runner`, `surveyor`, `stack-researcher`, `web-researcher`) has no target to specialize for: say so and stop.
 

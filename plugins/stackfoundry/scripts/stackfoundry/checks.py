@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import gitutil
 from .frontmatter import split
+from .fsutil import walk_files
 from .globs import match
 
 
@@ -41,7 +42,9 @@ def repo_files(root: Path) -> list[str]:
     try:
         return gitutil.paths(["ls-files", "--cached", "--others", "--exclude-standard"], root)
     except gitutil.GitError:
-        return [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
+        # Never through a link or junction, which rglob follows on Windows: the listing would leave the repo.
+        # A `.git` file (a worktree or submodule pointer) is no repo file either, as `git ls-files` agrees.
+        return [f for f in walk_files(root, prune=lambda d: d == ".git") if f.rsplit("/", 1)[-1] != ".git"]
 
 
 def globs_check(root: Path, files: list[Path]) -> list[dict]:

@@ -77,6 +77,7 @@ def check_targets(data: dict) -> list[str]:
                 errors.append(f"{where}: '{key}' must be a list of strings")
         if "exposure" in t and t["exposure"] not in EXPOSURES:
             errors.append(f"{where}: 'exposure' must be one of {sorted(EXPOSURES)}")
+        errors += [f"{where}: {e}" for e in _check_design(t.get("designSystem"))]
         for j, test in enumerate(t.get("tests", []) or []):
             if not isinstance(test, dict) or not isinstance(test.get("command"), str):
                 errors.append(f"{where}: tests[{j}] needs a 'command' string")
@@ -100,6 +101,43 @@ def check_targets(data: dict) -> list[str]:
         if key in data and not _str_list(data[key]):
             errors.append(f"'{key}' must be a list of globs")
     return errors
+
+
+DESIGN_LISTS = ("docs", "tokens", "themes", "viewports", "visualTests")
+DESIGN_STRINGS = ("designSkill", "notes")
+DESIGN_PATHS = ("docs", "tokens", "designSkill")  # the keys whose values are paths in the repo
+
+
+def _check_design(design) -> list[str]:
+    """A target's designSystem (reference/schemas/targets.schema.json): string lists and strings only, no other keys,
+    since ui-implement and ui-craft-reviewer read each one as a path or a name."""
+    if design is None:
+        return []
+    if not isinstance(design, dict):
+        return ["'designSystem' must be an object"]
+    errors = [f"'designSystem.{k}' is not a designSystem key ({', '.join(DESIGN_LISTS + DESIGN_STRINGS)})"
+              for k in design if k not in DESIGN_LISTS + DESIGN_STRINGS]
+    errors += [f"'designSystem.{k}' must be a list of strings" for k in DESIGN_LISTS
+               if k in design and not _str_list(design[k])]
+    errors += [f"'designSystem.{k}' must be a string" for k in DESIGN_STRINGS
+               if k in design and not isinstance(design[k], str)]
+    # Paths are repo-relative with forward slashes: an absolute, `..` or backslash path names a dead file on every
+    # other machine once the profile is committed.
+    for k in DESIGN_PATHS:
+        values = design.get(k) if _str_list(design.get(k)) else [design[k]] if isinstance(design.get(k), str) else []
+        errors += [f"'designSystem.{k}' value {v!r} must be a repo-relative path with forward slashes"
+                   for v in values if not _repo_relative(v)]
+    return errors
+
+
+def _repo_relative(path: str) -> bool:
+    """A path inside the repo, written the same on every machine. Rejected: empty or padded, absolute (`/x`), a drive
+    or any scheme (`C:x`, `file://`, `https://`), a backslash, a `..` segment, a home (`~/`) or an environment
+    variable (`$HOME`, `%USERPROFILE%`). A package name (`@acme/tokens`, `~@acme/tokens/vars.css`) passes."""
+    return bool(path) and path == path.strip() and not (
+        "\\" in path or path.startswith("/") or ".." in path.split("/")
+        or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", path)  # a drive letter or a URL scheme
+        or path == "~" or path.startswith("~/") or path.startswith(("$", "%")))
 
 
 def _str_list(value) -> bool:

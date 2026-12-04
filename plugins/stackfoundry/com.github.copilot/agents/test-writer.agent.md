@@ -61,7 +61,8 @@ for the layer you need: stop and say so (`/stackfoundry:scaffold-test-harness`),
 ## The assurance gate (for each new test)
 
 Respect `concurrency:` from the dispatch (build only when you are the only builder; otherwise run tests against the
-existing build). Then, per new test:
+existing build). Gate commands change no tracked file other than the tests you write (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). Then, per new
+test:
 
 1. it compiles and type-checks (the target's `gate.build`, `gate.lint` where it type-checks);
 2. it passes **3 times with the order shuffled** (the suite's `shuffle` command; a different seed each run);

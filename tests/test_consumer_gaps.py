@@ -110,7 +110,8 @@ class PackGlobTests(unittest.TestCase):
 
 COMMAND_ROLES = ("test-runner", "test-writer", "test-fixer", "test-reviewer", "benchmark-writer", "benchmark-reviewer",
                  "code-verifier", "debugger", "fix-verifier", "web-fix-verifier", "bug-hunter", "change-reviewer",
-                 "code-semantics-reviewer", "markup-semantics-reviewer", "security-reviewer", "performance-reviewer")
+                 "code-semantics-reviewer", "markup-semantics-reviewer", "security-reviewer", "performance-reviewer",
+                 "ui-craft-reviewer")
 
 
 class PowerShellGrantTests(unittest.TestCase):

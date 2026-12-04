@@ -8,7 +8,12 @@
     "packages", "Pods", "DerivedData", ".dart_tool", "_build", "deps", ".terraform"
   ],
   "fixtureDirNames": ["fixtures", "__fixtures__", "test-fixtures", "testdata", "test-data", "samples", "sample-repos"],
-  "keepDotDirs": [".github", ".gitlab", ".claude", ".config", ".devcontainer", ".circleci", ".husky", ".githooks"],
+  "workspaceDirs": {
+    "$comment": "A skipDirs name surveyed after all when the root declares a workspace whose members live there.",
+    "packages": [{"file": "package.json", "key": "workspaces"}, {"file": "pnpm-workspace.yaml", "key": "packages"},
+                 {"file": "lerna.json", "key": "packages", "default": ["packages/*"]}]
+  },
+  "keepDotDirs": [".github", ".gitlab", ".claude", ".config", ".devcontainer", ".circleci", ".husky", ".githooks", ".storybook", ".agents", ".loki"],
   "languagesByExtension": {
     ".cs": "csharp", ".fs": "fsharp", ".vb": "visualbasic", ".xaml": "xaml", ".razor": "razor", ".cshtml": "razor",
     ".ts": "typescript", ".tsx": "typescript", ".mts": "typescript", ".cts": "typescript",
@@ -248,6 +253,53 @@
     {"glob": "**/renovate.json", "category": "dependency-automation", "tech": "renovate"},
     {"glob": ".github/dependabot.yml", "category": "dependency-automation", "tech": "dependabot"}
   ],
+  "uiPlatforms": {
+    "$comment": "App-model hint -> the platform of its UI, so the surveyor can give each UI target its capability-ux-<platform> pack (reference/layers.md, UI-experience packs). Only these get a ui: mark; an app model missing here (a server-rendered one) has no UI the plugin can tell apart, so the surveyor and sync ask when the code shows one.",
+    "nuxt-ssr": "web", "nextjs": "web", "angular": "web", "vue-spa": "web", "react-spa": "web", "svelte": "web",
+    "svelte-spa": "web", "sveltekit": "web", "astro": "web", "remix": "web", "blazor-wasm": "web", "razor-class-library": "web",
+    "electron": "web", "tauri": "web", "react-native": "react-native", "flutter": "flutter", "android": "android",
+    "maui": "maui", "avalonia": "avalonia", "wpf": "wpf", "winforms": "winforms", "winui": "winui",
+    "windows-desktop": "windows-desktop"
+  },
+  "designSignals": {
+    "$comment": "Evidence of a design system, by kind, for the surveyor's designSystem draft. Kinds: docs, tokens, style-lint, stories, visual-tests, design-skill. File globs match product files only; dependencies match a unit's manifest.",
+    "files": [
+      {"glob": "**/DESIGN.md", "kind": "docs"},
+      {"glob": "**/PRODUCT.md", "kind": "docs"},
+      {"glob": "**/design-system/**/*.md", "kind": "docs"},
+      {"glob": "**/*.tokens.json", "kind": "tokens"},
+      {"glob": "**/tokens.json", "kind": "tokens"},
+      {"glob": "**/design-tokens/**", "kind": "tokens"},
+      {"glob": "**/tokens.{css,scss,less}", "kind": "tokens"},
+      {"glob": "**/_tokens.scss", "kind": "tokens"},
+      {"glob": "**/style-dictionary.config.{js,cjs,mjs,ts,json}", "kind": "tokens"},
+      {"glob": "**/.stylelintrc*", "kind": "style-lint"},
+      {"glob": "**/stylelint.config.{js,cjs,mjs,ts}", "kind": "style-lint"},
+      {"glob": "**/.storybook/main.{js,cjs,mjs,ts}", "kind": "stories"},
+      {"glob": "**/backstop.json", "kind": "visual-tests"},
+      {"glob": "**/.percy.{yml,yaml,js,json}", "kind": "visual-tests"},
+      {"glob": "**/.loki/**", "kind": "visual-tests"},
+      {"glob": "**/.lokirc*", "kind": "visual-tests"},
+      {"glob": "**/.claude/skills/*design*/SKILL.md", "kind": "design-skill"},
+      {"glob": "**/.agents/skills/*design*/SKILL.md", "kind": "design-skill"},
+      {"glob": "**/.github/skills/*design*/SKILL.md", "kind": "design-skill"},
+      {"glob": "**/.claude/skills/impeccable*/SKILL.md", "kind": "design-skill"},
+      {"glob": "**/.impeccable*", "kind": "design-skill"}
+    ],
+    "dependencies": {
+      "npm": [
+        {"name": "style-dictionary", "kind": "tokens"},
+        {"name": "@tokens-studio/", "prefix": true, "kind": "tokens"},
+        {"name": "stylelint", "kind": "style-lint"},
+        {"name": "@storybook/", "prefix": true, "kind": "stories"},
+        {"name": "storybook", "kind": "stories"},
+        {"name": "chromatic", "kind": "visual-tests"},
+        {"name": "@percy/", "prefix": true, "kind": "visual-tests"},
+        {"name": "backstopjs", "kind": "visual-tests"},
+        {"name": "loki", "kind": "visual-tests"}
+      ]
+    }
+  },
   "testDirNames": ["test", "tests", "__tests__", "spec", "specs", "e2e", "integration-tests", "testing"],
   "testFileGlobs": [
     "**/*.test.{ts,tsx,js,jsx,mjs}", "**/*.spec.{ts,tsx,js,jsx,mjs}", "**/*.e2e.{ts,js}",

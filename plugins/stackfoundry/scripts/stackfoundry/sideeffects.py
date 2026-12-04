@@ -8,15 +8,20 @@ git (hashes only).
 
 Writes only its state file and removes it at `end`. The file is the user's own: inside the repo's git dir, or under
 `~/.stackfoundry/` without git. Never a shared temp folder, where another user could plant it first.
+
+`--label <name>` keeps a named state beside the unnamed one, so runs that nest (a fix loop and each of its rounds)
+never end each other's record. The name is lowercase kebab-case and becomes part of the file name.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
-from .fsutil import atomic_write
+from .fsutil import atomic_write, walk_files
 from .gitutil import GitError, run
 from .globs import match
 from .profile import find_root
@@ -26,12 +31,25 @@ WATCHED = (*CONTROL_PLANE, ".claude/**")
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "bin", "obj", "dist", "build", "target"}
 
 
-def _state_file(root: Path) -> Path:
+LABEL = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def label(value: str) -> str:
+    """argparse type for `--label`: a usage error (exit 2) unless it is a short kebab-case name, since it becomes
+    part of a file name."""
+    if len(value) > 64 or not LABEL.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a lowercase kebab-case name of at most 64 characters")
+    return value
+
+
+def _state_file(root: Path, name: str | None = None) -> Path:
+    suffix = f"-{name}" if name else ""
     try:
-        return Path(run(["rev-parse", "--absolute-git-dir"], root).strip()) / "stackfoundry" / "side-effects.json"
+        git_dir = Path(run(["rev-parse", "--absolute-git-dir"], root).strip())
+        return git_dir / "stackfoundry" / f"side-effects{suffix}.json"
     except GitError:
         key = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf-8")).hexdigest()[:16]
-        return Path.home() / ".stackfoundry" / "side-effects" / f"{key}.json"
+        return Path.home() / ".stackfoundry" / "side-effects" / f"{key}{suffix}.json"
 
 
 def _status(root: Path) -> dict[str, str]:
@@ -60,15 +78,8 @@ def _hash(path: Path) -> str | None:
 
 
 def _watched(root: Path) -> list[str]:
-    found = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        rel_dir = os.path.relpath(dirpath, root).replace("\\", "/")
-        for name in filenames:
-            rel = name if rel_dir == "." else f"{rel_dir}/{name}"
-            if any(match(rel, g) for g in WATCHED):
-                found.append(rel)
-    return found
+    # Never through a link or junction: a junction to a folder outside the repo would hash foreign files.
+    return [rel for rel in walk_files(root, prune=lambda d: d in SKIP_DIRS) if any(match(rel, g) for g in WATCHED)]
 
 
 def snapshot(root: Path) -> dict:
@@ -97,13 +108,15 @@ def compare(before: dict, after: dict, allow: list[str]) -> list[str]:
 
 def main(args) -> int:
     root = Path(args.root).resolve() if getattr(args, "root", None) else find_root(Path.cwd())
-    state = _state_file(root)
+    name = getattr(args, "label", None)
+    state = _state_file(root, name)
     if args.action == "start":
         atomic_write(state, json.dumps(snapshot(root)))
         print(f"side-effects: recorded {root}")
         return 0
     if not state.is_file():
-        raise ValueError("no recorded state: run `stackfoundry side-effects start` at the beginning of the run")
+        start = f"stackfoundry side-effects start{f' --label {name}' if name else ''}"
+        raise ValueError(f"no recorded state: run `{start}` at the beginning of the run")
     before = json.loads(state.read_text(encoding="utf-8"))
     changes = compare(before, snapshot(root), args.allow or [])
     state.unlink(missing_ok=True)

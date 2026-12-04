@@ -41,6 +41,7 @@ No argument → the uncommitted tree plus untracked files. `diff [--base <ref>]`
    |---|---|
    | `stackfoundry:code-semantics-reviewer` | any source file (effectively always) |
    | `stackfoundry:markup-semantics-reviewer` | templates, markup, stylesheets |
+   | `stackfoundry:ui-craft-reviewer` | one per touched UI target (a `capability-ux-*` pack, `webUi: true` or a `designSystem` block; `${CLAUDE_PLUGIN_ROOT}/reference/layers.md`; a target whose `roles` leaves `ui-craft-reviewer` out is skipped, and the report says so) whose templates, components or styles changed (states, feedback, motion, themes, viewports, focus); that target's `materialized.ui-craft-reviewer` replaces it, briefed with that one target |
    | a specialist `change-targets` named whose `why` is a convention (data-access shape, a project pattern) | the files it matched |
 
    Brief each with the touched `target`s, `scope: files:` the explicit list, `mode: review`,
@@ -50,7 +51,8 @@ No argument → the uncommitted tree plus untracked files. `diff [--base <ref>]`
    was not run and the change violates it.
 5. **Verify before reporting.** "X already exists" must name X at `file:line` (confirm with `Grep`/`Read`). A
    proposed replacement must build: run each touched target's `gate.build` and `gate.lint` (meet the gate
-   preconditions; ask before stopping anything you did not start) and report the results with the findings.
+   preconditions; ask before stopping anything you did not start), never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`), and report the results with the findings.
    Downgrade what you could not verify to 🟡 and say why.
 6. **Rank** into one list, most severe first: `file:line`, the rule (the rulebook and its section), the concrete
    edit. **Judgment calls** (renames with a wide blast radius, two look-alikes that change for different reasons)
@@ -70,7 +72,8 @@ deliberately left.
 ## Tooling
 
 - `Bash`: `git diff`/`git show`, `stackfoundry change-targets`, each target's gate commands.
-- `Agent` with `subagent_type: "stackfoundry:code-semantics-reviewer"` and
-  `"stackfoundry:markup-semantics-reviewer"` (plus repo specialists by name), all in one message.
+- `Agent` with `subagent_type: "stackfoundry:code-semantics-reviewer"`,
+  `"stackfoundry:markup-semantics-reviewer"` and `"stackfoundry:ui-craft-reviewer"` (plus repo specialists by
+  name), all in one message.
 - `Grep`/`Read` to confirm every "already exists" claim; `Edit` only when asked to apply.
 - `AskUserQuestion` before stopping a service.

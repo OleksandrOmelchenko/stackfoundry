@@ -51,7 +51,8 @@ No `targets.json` or no entry for the target: say so in one line ("run `/stackfo
    commit and side effect, caching and invalidation, authorization and data exposure, input bounds, resource
    cleanup, error translation. Every attack you try and that holds is worth one line in the report.
 6. **Gate (ground truth).** Run the target's `gate` commands, or the subset the dispatch names, respecting
-   `concurrency:` (a no-build instruction means test commands only, against the existing build). Run the
+   `concurrency:` (a no-build instruction means test commands only, against the existing build), and never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). Run the
    consumers' gates for a shared target. A fix in a red build or a failing relevant test is never CONFIRMED.
    Unmet preconditions (a service that must be stopped, a container runtime) go under Not covered; never stop
    anything you did not start.

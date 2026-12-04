@@ -61,13 +61,21 @@ yourself (a unit with no app model, an app model the survey only guessed, a test
 
 ## 2. Agree the target map
 
-Show one table: target · paths · stack (packs by layer) · exposure · stakes · evidence. Then ask, with
+Show one table: target · paths · stack (packs by layer) · exposure · stakes · design system · evidence. A UI target
+(its app model draws an interface) carries a `capability-ux-<platform>` pack and a `designSystem`
+(`${CLAUDE_PLUGIN_ROOT}/reference/layers.md`, *UI-experience packs*). Then ask, with
 `AskUserQuestion` (up to 4 questions per call, the most consequential first, at most three rounds):
 
 1. Targets: confirm, split (two app models in one folder, e.g. a component layer and a server-rendering layer) or
    merge. Show the evidence for each split.
 2. Ambiguous app models and the exposure and stakes of each target (who can reach it; money, personal data, auth,
-   data integrity).
+   data integrity). For a UI target with no design evidence, where its design system lives: design docs, a token
+   file or package, the themes it supports, the viewports it serves (phone, tablet, desktop), a design skill, or
+   "none: follow the platform guidelines", which goes into `designSystem.notes`. Ask the viewports of every UI target
+   the code does not settle, and which UI target owns design evidence outside every target's paths (the surveyor's
+   `design` questions). Record that answer in `designSystem`, never in `rules` (which routes reviews and tests): the
+   owner names the path, and when no UI target owns it each UI target gets a `notes` line "`<path>`: not this
+   target's design system", so sync never asks again.
 3. Working agreements: the git-write policy (`ask` recommended), the generated folders and how each is
    regenerated, commands that must never run (direct database writes, deploys), the docs root (`docs` unless the
    repo already keeps docs elsewhere), the plan categories (only when `plans/README.md` is created here), the time zone for report dates, and the assistants the
@@ -87,7 +95,8 @@ come later (`/stackfoundry:scaffold-test-harness` once code exists).
 Collect the unique packs across all targets. Dispatch one `stackfoundry:stack-researcher` per pack **in one
 message** (batches of about six when there are many). Each brief carries `pack:`, `versions:` (where each is pinned),
 `evidence:` (the targets and files using it), `exposure:` and `stakes:` of those targets, and
-`output: .stackfoundry/packs/<pack-id>/pack.json`, the one file the researcher writes. Follow
+`output: .stackfoundry/packs/<pack-id>/pack.json`, the one file the researcher writes. A `capability-ux-*` pack's
+brief also carries `designSystem:` (each of its targets' block); the researcher finds the control kinds itself. Follow
 `${CLAUDE_PLUGIN_ROOT}/reference/pack-research.md`. When the researchers finish:
 
 - `stackfoundry pack check <output>` for each pack (researchers have no shell, so the check is yours); send errors back to the same researcher (`SendMessage` when the
@@ -162,7 +171,9 @@ reads. List every file to be written, marking each **new** or **merge** (an exis
 ## 5. Prove
 
 - **Gates**: ask once, then run each target's gate commands, respecting its preconditions (never stop a service you
-  did not start; ask). Long suites run in the background. Record each result with `stackfoundry gate record
+  did not start; ask), and never one that changes tracked files (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`): a `gate.lint` is
+  confirmed check-only first, one the team's own profile already had included, and a command that would write gets
+  its check form with the user or is recorded failed with that reason. Long suites run in the background. Record each result with `stackfoundry gate record
   <target> --command "<command>" --status proven|failed` (it writes `.stackfoundry/gates.json`, recorded as
   `profile`), then `stackfoundry render-target <target> --write` and record the profile again in the manifest
   (`manifest record`). A failing gate stays in the profile, marked, and goes in the report.

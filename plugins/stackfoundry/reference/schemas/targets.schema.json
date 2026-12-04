@@ -32,8 +32,22 @@
           "packs": {"type": "array", "items": {"type": "string", "pattern": "^(language|app-model|capability|tooling)-[a-z0-9-]+$"}, "description": "The stack: pack ids, language first."},
           "exposure": {"enum": ["public", "authenticated", "staff", "internal", "offline"], "description": "Who can reach it. Weights security review and threat modelling."},
           "stakes": {"type": "array", "items": {"enum": ["money", "pii", "auth", "data-integrity", "availability", "legal", "safety"]}},
-          "roles": {"type": "array", "items": {"type": "string"}, "description": "Roles enabled for this target (bug-hunter, fix-verifier, test-designer, test-writer, test-reviewer, test-fixer, performance-reviewer, security-reviewer). Absent = all."},
-          "webUi": {"type": "boolean", "description": "True when fix verification needs a browser (dispatch web-fix-verifier)."},
+          "roles": {"type": "array", "items": {"type": "string"}, "description": "Roles enabled for this target (bug-hunter, fix-verifier, test-designer, test-writer, test-reviewer, test-fixer, performance-reviewer, security-reviewer, ui-craft-reviewer). Absent = all."},
+          "webUi": {"type": "boolean", "description": "True when the target's UI renders in a browser: fix verification and ui-implement's live checks use one (web-fix-verifier, localUrl)."},
+          "designSystem": {
+            "type": "object",
+            "description": "A UI target's design system, the source its capability-ux pack is grounded in and ui-implement and ui-craft-reviewer check against. Every value is a repo path or a name the repo uses; absent when the target draws no UI.",
+            "additionalProperties": false,
+            "properties": {
+              "docs": {"type": "array", "items": {"type": "string"}, "description": "Design docs: principles, component and state guidance. Repo-relative paths with forward slashes, never absolute, home-relative or with .. (check_targets rejects them)."},
+              "tokens": {"type": "array", "items": {"type": "string"}, "description": "Where colour, spacing, type and motion values come from: a token file, package or stylesheet, as a repo-relative path with forward slashes or a package name."},
+              "themes": {"type": "array", "items": {"type": "string"}, "description": "Themes a visible change must hold in (light, dark, high contrast, a brand)."},
+              "viewports": {"type": "array", "items": {"type": "string"}, "description": "The form factors the target serves (phone, tablet, desktop, a window size): the only viewports a live check or ui-craft-reviewer checks. Absent = ask."},
+              "visualTests": {"type": "array", "items": {"type": "string"}, "description": "tests[] entry names or globs that compare screenshots or stories."},
+              "designSkill": {"type": "string", "description": "A design skill the repo keeps (the repo-relative path to its SKILL.md, never a user-level skill in a home folder), which ui-implement reads before building."},
+              "notes": {"type": "string", "description": "Anything else the user settled, including 'no design system: the ux pack follows the platform guidelines'."}
+            }
+          },
           "materialized": {"type": "object", "additionalProperties": {"type": "string"}, "description": "role -> repo agent name that replaces the generic role agent for this target."},
           "gate": {
             "type": "object",
@@ -41,7 +55,7 @@
             "properties": {
               "build": {"type": "array", "items": {"type": "string"}},
               "test": {"type": "array", "items": {"type": "string"}},
-              "lint": {"type": "array", "items": {"type": "string"}},
+              "lint": {"type": "array", "items": {"type": "string"}, "description": "Check-only lint commands: they report and never change tracked files (no fix or write flag, a formatter in its check mode, a linter that fixes by default given its no-fix flag; reference/read-only-gates.md), because reviews and verifications run them."},
               "preconditions": {"type": "array", "items": {"type": "string"}, "description": "What must be true first (a service stopped, Docker running, a build artifact present)."}
             },
             "additionalProperties": false

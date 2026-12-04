@@ -37,7 +37,12 @@ in a Nuxt server share `typescript` and differ in app model, even inside the sam
   and never the API's request-scope and IDOR categories;
 - package bumps key on the ecosystem (one per package manager); gates key on the target (each target that the
   ecosystem reaches is built and tested);
-- the code-writer skill is per app model, not per language.
+- the code-writer skill is per app model, not per language;
+- whether a UI feels finished (every state designed, feedback while waiting, motion and its reduced-motion fallback,
+  themes, the target's viewports, visible focus) is not in framework docs, so every UI target gets a UI-experience capability
+  pack, `capability-ux-<platform>`, researched from the platform's guidelines and grounded in the target's
+  `designSystem`. Its writer asks the state question and verifies live, `ui-implement` runs that loop, and
+  `ui-craft-reviewer` reviews a UI diff against it.
 
 The reference is `plugins/stackfoundry/reference/layers.md`.
 
@@ -49,6 +54,10 @@ technology from current official sources (release notes, migration guides, secur
 writes the pack into the repo with every claim citing a URL, a version and an access date. `tech-radar` flags packs
 older than the refresh window or behind the version the repo now uses, and `act-on-radar` routes them to
 `research-stack`.
+
+The same holds for design craft. The plugin ships the questions (which states, which motion roles, which checks)
+and the procedure, never a state list, a duration or a checklist item: a UI-experience pack researches those from
+the platform's guidelines and accessibility standard and takes the repo's design system as its convention.
 
 Why: a shipped rule about a framework is stale the day the framework ships its next major, and it reads as
 authoritative. A researched rule carries its source and date, so its age is visible and refreshable.
@@ -74,7 +83,8 @@ The skills form loops, each a generator with its checker or a discover step with
 - **Tests**: `design-tests` → `write-tests` → `review-tests` → `fix-tests`. Expected values cite a source, never the
   code's output; a new test passes three shuffled runs and adds coverage or kills a mutant.
 - **Bugs**: `bug-hunt` (read-only, per-category fan-out, adversarial verification) ↔ `fix-verify` (one verdict per
-  landed fix). Findings live in trackers with stable ids.
+  landed fix). Findings live in trackers with stable ids. `fix-loop` drives the pair unattended: it asks once, then
+  fixes, verifies, and reviews and hunts what each round changed, until clean or its round cap.
 - **Reactive**: `debug` (reproduce → bisect → fix → regression test) and `fix-ci`.
 - **Security**: `threat-model` per target from its exposure, then `security-review-target`.
 - **Review**: `review-changes` dispatches independent reviewers that are never told the author's intent.
@@ -118,7 +128,8 @@ answers in its format (see *Guards*).
 
 One agent per role (`bug-hunter`, `fix-verifier`, `test-designer`, `test-writer`, `test-reviewer`, `test-fixer`,
 `performance-reviewer`, `security-reviewer`, `code-verifier`, …). The orchestrator passes `target`, and the agent
-reads that target's profile and rulebooks. Variants exist only where tool grants must differ (`web-fix-verifier` has
+reads that target's profile and rulebooks (`ui-craft-reviewer` reviews UI diffs against the target's UI-experience
+pack and design system). Variants exist only where tool grants must differ (`web-fix-verifier` has
 the browser tools). Claude Code loads every agent description in each session and warns past a budget, so one agent
 per role, instead of one per role × target, is also what keeps the listing small.
 

@@ -48,11 +48,10 @@ step is an existing skill; this one fixes their order, what runs in parallel and
 3. **Hunt.** `/stackfoundry:bug-hunt <target> diff --into <report>` per code target, plus each specialist
    `change-targets` named, read-only and in parallel, all merged into **one** `<docsRoot>/bug-reports/<date>-<slug>
    -diff.md` (stable ids, ⬜ markers, the **Open** banner, its README row; `stackfoundry tracker check`).
-4. **Fix** every 🔴 and 🟡 and the cheap 🔵, after confirming each against the code; a finding that does not hold is
-   recorded 🚫 WONT-FIX with the reason. A fix that needs a decision (a product choice, retention, a sign-off the
-   profile's *Who decides* reserves) stays ⬜ with the question written down. Then
-   `/stackfoundry:fix-verify <target> --report <report>` flips the markers; INCOMPLETE, REGRESSION and NEW-BUG go
-   back to this step, at most twice.
+4. **Fix** through `/stackfoundry:fix-loop --report <report> --rounds 2 --fix cheap`: every 🔴 and 🟡 and the cheap
+   🔵, each confirmed against the code first, verified by `/stackfoundry:fix-verify`, and what the fixes changed
+   reviewed and hunted again. What needs a decision stays open with a **Needs you:** line. The loop asks only
+   whether to fix findings on high-stakes paths, and only when there are some.
 5. **Conventions.** `/stackfoundry:quality-review` over the same scope; apply what holds, record the rest as 🔵.
 6. **Docs.** `/stackfoundry:docs-reconciler` for the specs, plans and indexes the change touched;
    `/stackfoundry:skill-agent-verifier` when skills, agents or rulebooks changed; `/stackfoundry:retire-plan` when
@@ -65,19 +64,8 @@ step is an existing skill; this one fixes their order, what runs in parallel and
 
 ## Running in parallel without breaking the tree
 
-Every rule here cost a failed run once:
-
-- **Read-only agents run in parallel**: hunters, specialists, verifiers, designers, and test reviewers once their
-  skill's central gate has built.
-- **Builders run one at a time**: test writers, test fixers, the gate. Two builds in one tree fight over the same
-  output folders.
-- **Never rebuild while a no-build reviewer is running**: it would test half-new binaries. Edit, then wait.
-- Whatever the target profile's gate preconditions say must be stopped (a running service that locks build output)
-  is stopped before a build and restored at the end. Ask the user before stopping anything you did not start.
-- Tell every sub-agent the concurrency rule that applies to it ("read-only, do not build: another agent is
-  building").
-- Never run two test runs at once that share external state (one database, one container, one browser profile):
-  each resets what the other is using.
+Read-only agents in parallel, builders one at a time, never a rebuild under a running no-build reviewer: the
+rules are `${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`. Tell every sub-agent the one that applies to it.
 
 ## Boundaries
 

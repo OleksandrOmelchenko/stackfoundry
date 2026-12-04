@@ -102,6 +102,7 @@ reason the code does not show · 🔵 suggestion · 🟢 done well.
 | `change-reviewer` | no | Read, Grep, Glob, Bash | Reviews a diff as a stranger: correctness, concurrency, blast radius, contracts, security, convention fit |
 | `code-semantics-reviewer` | no | Read, Grep, Glob, Bash | Duplication, hand-copies of generated truth, names that lie |
 | `markup-semantics-reviewer` | no | Read, Grep, Glob, Bash | Templates and styles: semantic markup, misleading class names, re-declared styles |
+| `ui-craft-reviewer` | no | Read, Grep, Glob, Bash, PowerShell | UI diffs: every state designed, loading/empty/error feedback, motion on tokens with reduced motion, themes, recorded viewports, focus, against the ux rulebook and design system |
 | `docs-reconciler` | docs only | Read, Grep, Glob, Bash, Edit | One docs area against the code and `documentation.md`; mechanical fixes, flags judgment calls |
 | `skill-agent-verifier` | `.claude/` only | Read, Grep, Glob, Bash, Edit | Skill/agent/rulebook plumbing in a repo or the plugin; mechanical fixes, flags the rest |
 | `plan-sync-reviewer` | no | Read, Grep, Glob, Bash | Confirms a plan retirement landed: plan deleted, spec + index row, instructions synced |
@@ -113,7 +114,7 @@ reason the code does not show · 🔵 suggestion · 🟢 done well.
 
 | Family | Skills |
 |---|---|
-| Core | `init`, `walkthrough`, `customize`, `research-stack`, `sync`, `upgrade`, `materialize`, `configure-guards`, `write-code`, `skill-agent-author`, `skill-agent-verifier` |
+| Core | `init`, `walkthrough`, `customize`, `research-stack`, `sync`, `upgrade`, `materialize`, `configure-guards`, `write-code`, `ui-implement`, `skill-agent-author`, `skill-agent-verifier` |
 | Tests | `design-tests`, `write-tests`, `review-tests`, `fix-tests`, `run-tests`, `scaffold-test-harness`, `setup-mutation` |
 | Bugs and review | `bug-hunt`, `fix-verify`, `review-changes`, `quality-review`, `change-targets`, `quality-sweep`, `performance-review`, `security-review-target`, `threat-model` |
 | Reactive | `debug`, `fix-ci` |

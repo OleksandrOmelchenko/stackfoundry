@@ -37,6 +37,9 @@ are about to touch and hands over to them. It never states a framework rule of i
      `regenerate` hint in `guards.json` says.
    - `unmapped`: judge by the nearest target. A whole new project or app model means the profile is behind: say so
      and suggest `/stackfoundry:sync`.
+   - **A visible change** (something a user will see or interact with) in a target whose `packs` include a
+     `capability-ux-*` pack goes through `/stackfoundry:ui-implement`: it designs every state first, builds through
+     the writer below, then checks the result live. Parts of the task nobody sees stay here.
 3. **Find each target's writer.** Its `app-model-*` pack in `packs` names the skill:
    `.claude/skills/<app-model>-code-writer/SKILL.md`, where `<app-model>` is the pack id without its `app-model-`
    prefix. `Glob .claude/skills/*-code-writer/SKILL.md` settles the exact name.

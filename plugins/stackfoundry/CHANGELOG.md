@@ -6,8 +6,124 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- **UI-experience packs.** Every target whose app model draws an interface gets `capability-ux-<platform>`
+  (`reference/layers.md`, *UI-experience packs*). It is researched from the platform's interface guidelines and
+  accessibility standard and grounded in the target's design system. The pack schema gains optional `states` (an
+  interaction-state matrix per control kind), `motion` (token source, duration and easing roles, reduced-motion
+  policy) and `doneChecks` (a visible-change checklist). `pack check` cites them and warns when a ux pack lacks them
+  or a `ui-state` bug category; `pack render` writes *Interaction states*, *Motion* and *Done checks* only when
+  present, so other rulebooks render as before.
+- **`designSystem` per target** in `targets.json` (docs, tokens, themes, viewports, visual tests, a design skill, notes),
+  checked by the profile check. `stackfoundry survey` reports a `design` block (design docs, token sources, style
+  lint, stories, visual-test tooling, a vendored design skill) and marks a UI app-model hint with `ui: <platform>`.
+  The surveyor drafts both, init shows them and asks when a UI target has no design evidence, and sync reports a UI
+  target with no ux pack or design evidence the profile does not name.
+- **`/stackfoundry:ui-implement`**: a visible change as one loop. It builds a state matrix from the ux rulebook and
+  design system, builds through the target's code writer, then checks live in the browser against the ux rulebook's
+  done checks and the recorded themes and viewports, with screenshots and one fix round. The live check never
+  changes data (no control that creates, changes, deletes or sends, no persisting form), reads a design skill for
+  its guidance only, and reports reduced motion and other platforms as not verified live. `write-code` routes
+  visible changes in a UI target to it.
+- **`ui-craft-reviewer`**: a read-only reviewer of UI diffs for missing states and feedback, motion off its tokens or
+  without reduced motion, theme breaks, the target's recorded viewports and focus. It runs the lint gate and visual
+  tests only when its brief allows, never a command that fixes or writes. `review-changes` and `quality-review`
+  dispatch it for the templates, components and styles of each touched UI target (`reference/layers.md`) unless the
+  target's `roles` leaves it out; `materialize` can specialize it per target. It reads a second design skill that
+  `designSystem.notes` gives as the target's, never one a note disowns.
+- **`fix-loop`.** Fixes a change or a bug report unattended, in rounds: fix the open findings, run the gate,
+  `fix-verify`, then `review-changes` (its reviewers and per-category hunters) over the files and regions that round
+  changed, until every finding at the chosen severity is closed or parked, a round cap, or a round with no progress.
+  It asks once at the start (rounds, or "Claude decides" with a ceiling of 10; which severities, 🔵 optional; whether
+  to fix findings whose failure is one of the target's stakes), parks whatever needs a person with a **Needs you:**
+  line, says the gate covers this machine's platform only, and never commits.
+- `stackfoundry side-effects --label <name>` keeps a named state beside the unnamed one, so a run and its rounds each
+  list their own changes. `bug-hunt diff --files <list>` hunts a given file list; `review-changes --into <report>`
+  merges into an existing bug report, and takes the regions changed in each path as the reviewers' scope. The bug-report template (version 2) gains an optional *Fix loop* section.
+- `reference/parallel-runs.md`: the rules for running agents and builds in parallel in one tree, moved out of
+  `quality-sweep` so `fix-loop` links the same copy.
+- **`designSystem` paths are repo-relative.** `check_targets` rejects, in `docs`, `tokens` or `designSkill`, a value
+  that is empty, absolute, has a drive or URL scheme, a backslash, a `..` segment, a home (`~/`) or an environment
+  variable: each names a dead file on every other machine once committed. A package name passes.
+- **The code writer keeps each UI target's design facts apart.** Its *Visible changes* part has a row per UI target
+  using the app model with a ux pack (its rulebook, design docs and tokens, themes, and whether a browser check is
+  possible), and the live check is chosen per row: a non-web target is never told to screenshot or drive its app. A
+  target without a ux pack has no row and is told `/stackfoundry:sync` adds one.
+- In the UI-experience change: `sync` asks its design questions in its question round (four per call, written
+  only after the last) and counts a design folder as named only under its own kind's key; the reviewer, the ux
+  schema and the research procedure ship no web state or control lists.
+
+### Changed
+
+- **`quality-sweep` fixes through `fix-loop`** (two rounds, 🔴, 🟡 and cheap 🔵), so what its fixes change is reviewed
+  and hunted again. The extension anchor *Fix* is unchanged.
+- **Code-writer template version 5.** For a target with a ux pack, the generated writer adds the decision "is every
+  state of every interactive element designed, on the motion tokens?", a *Visible changes* section linking the ux
+  rulebook and the design docs, and a "verify live" step. `upgrade` offers it; other writers render as before. The
+  pack-rulebook layout template moves to version 2 for the new sections.
+- **`affectedCommand` takes `{files}`.** `select-tests` replaces it with the changed files among the entry's `paths`;
+  when none of them changed, the entry's whole `command` runs and the run says so. Any other placeholder was passed
+  through as written and reached the test runner unfilled.
+- **`sync` checks CI and automation files against the ecosystem pins**: a workflow or update-automation file that
+  pins versions no ecosystem lists is a drift row, so a bump no longer leaves a second copy of a pin behind.
+- **The guard denies hand-edits to an assistant's copy** of a canonical rulebook or team agent (`.claude/rules/<id>.md`
+  beside `.stackfoundry/rules/<id>.md`, and each assistant's equivalent), naming the render command; a shared
+  rulebook's reason points at its additions file. Built in wherever a `guards.json` exists; an agent kept only in an
+  assistant's folder stays editable.
+- A command rule's deny or ask now says the rule matched the command text, quoted parts included; `configure-guards`
+  explains why matching stays fail-closed and how to anchor a pattern.
+- `product check` with no file checks `product.json` and the domain brief its `domainId` names.
+- `schedule check` with no skill names checks only the skills recorded in this clone; with none recorded it says so
+  and exits 0 instead of reporting every schedulable skill as denied. Its JSON has `recorded`.
+
 ### Fixed
 
+- `review-changes` honours `roles` for every per-target role it dispatches, `bug-hunter` and the specialists
+  included: a target whose `roles` leaves a role out gets no agent of it, and the report says so.
+- **`pack check` and `product check` name a wrongly shaped field instead of crashing.** A section that is not a
+  list, `sources` or `where` that is not a list of strings, a list-valued bug-category name, a non-object `testing`
+  or `upgrade`, a non-string list item there, a malformed `versions` item, a non-string `id` or text field used to
+  end in an internal error (exit 2) or a Python repr in the rulebook; each is now an error naming the field. A
+  malformed `targets.json` beside the pack no longer stops `pack check`: it only means no trusted commands.
+- **Read-only reviews and verifications never run a command that changes tracked files.** The rule has one home,
+  `reference/read-only-gates.md`: no fix or write flag in any spelling, no linter, formatter, hook or task runner
+  that writes unless given its check-only mode, no package-manager script hook or nested script that does, visual
+  tests only in their no-update mode, a build writing only its build output, and `git status` compared before and
+  after. Every role and skill that runs or proves a gate links it (reviewers, hunters, verifiers, `test-writer`,
+  `write-tests`, `init`, `sync`). The surveyor drafts `gate.lint` in its check-only form, init confirms an existing
+  one before proving it, and the `targets.json` schema says so.
+- **`stackfoundry survey` surveys `packages/` in a JS workspace.** It stays skipped unless a root workspace
+  declaration lists members under the root `packages/` (`package.json` `workspaces`, yarn's object form included,
+  `pnpm-workspace.yaml` or `lerna.json`, whose default is `packages/*`; `workspaceDirs` in `detect-signals.json`).
+  A workspace's `packages/*` units and their design evidence are seen; a committed NuGet restore folder, at the root
+  beside a workspace that lives elsewhere or nested anywhere, never is. A stray non-UTF-8 byte in a workspace file
+  no longer hides the workspace.
+- **`stackfoundry survey` reports design evidence it cut.** A hit on a folder signal (`design-tokens/`) is the folder,
+  once, instead of every file in it, and `designTruncated` lists each design kind cut at its cap, so the surveyor and
+  sync sample the rest by hand. Before, one token folder could fill the cap and hide every other tokens file.
+- **The survey says more of what it could not see, and fewer odd files stop it.** A folder it cannot read or enter is
+  listed in `unreadable` (in a git work tree, a folder git itself skipped is not), and so is a root it cannot list;
+  a permission error on a file or folder it probes no longer ends the survey; a manifest, settings or workspace file
+  nested deeper than the parser reads, a TOML integer past Python's digit limit, or a `composer.json` section of the
+  wrong shape, is reported instead of aborting it (wrongly shaped `package.json`, `pyproject.toml` and `Cargo.toml`
+  sections still can: a separate hardening change). Design dependencies are matched against a unit's
+  whole dependency list, not the first 300, and are never cut with the files of their kind; `.loki/` and nested or
+  other assistants' design skills are design evidence; `razor-class-library` is a web UI app model.
+- **The filesystem walks of the survey, `side-effects` and `globs-check` no longer follow a Windows directory
+  junction**, which `os.walk` and `rglob` enter even with links off: the survey's walk looped on a junction to its own
+  parent, and all three reached files outside the repo through one. One check, `fsutil.is_link`, serves them on
+  every system. These are the walks used without git; what git itself lists through a junction is not filtered yet.
+- **Code writers are regenerated whenever an input changes, once per run.** One rule,
+  `reference/regenerating-code-writers.md`, lists the inputs (`packs`, `gate`, `generated`, `localUrl`, `webUi`,
+  `designSystem`) and the per-copy check; `research-stack` (any new pack, a recorded `designSystem`; skipped when
+  sync runs it), `sync`, `scaffold-test-harness` and `configure-guards` link it. A new app model's writer is
+  written, not asked about. `research-stack` checks its `targets.json` write with `change-targets --all` and
+  records it.
+- **`sync` keeps a regenerated file's template.** Every `manifest record` it runs names `--template`; a record without
+  it left the file with no template, so `upgrade` never reached it again.
 - **Pack links in index mode.** With `packRulebooks: "index"`, `render-rule` copied a shared rulebook's links to
   pack rulebooks (the testing rulebook's `tooling-*.md` list) unchanged, so in each assistant's copy they pointed
   at files that are not there. They now point at `.stackfoundry/rules/<id>.md`. `sync` sees affected copies as
@@ -25,23 +141,6 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
   overlap a test path of a target that uses it, so a CI pack is no longer offered as a test framework. A pack whose
   `pack.json` has no `rulebookPaths` is still linked.
 - `pack check|render` take a pack's folder as well as its `pack.json`; a folder used to fail with a raw read error.
-
-### Changed
-
-- **`affectedCommand` takes `{files}`.** `select-tests` replaces it with the changed files among the entry's `paths`;
-  when none of them changed, the entry's whole `command` runs and the run says so. Any other placeholder was passed
-  through as written and reached the test runner unfilled.
-- **`sync` checks CI and automation files against the ecosystem pins**: a workflow or update-automation file that
-  pins versions no ecosystem lists is a drift row, so a bump no longer leaves a second copy of a pin behind.
-- **The guard denies hand-edits to an assistant's copy** of a canonical rulebook or team agent (`.claude/rules/<id>.md`
-  beside `.stackfoundry/rules/<id>.md`, and each assistant's equivalent), naming the render command; a shared
-  rulebook's reason points at its additions file. Built in wherever a `guards.json` exists; an agent kept only in an
-  assistant's folder stays editable.
-- A command rule's deny or ask now says the rule matched the command text, quoted parts included; `configure-guards`
-  explains why matching stays fail-closed and how to anchor a pattern.
-- `product check` with no file checks `product.json` and the domain brief its `domainId` names.
-- `schedule check` with no skill names checks only the skills recorded in this clone; with none recorded it says so
-  and exits 0 instead of reporting every schedulable skill as denied. Its JSON has `recorded`.
 
 ## [0.6.0] - 2026-11-19
 

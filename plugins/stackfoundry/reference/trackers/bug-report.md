@@ -1,5 +1,5 @@
 ---
-templateVersion: 1
+templateVersion: 2
 output: "{{docsRoot}}/bug-reports/{{date}}-{{slug}}-{{mode}}.md"
 ---
 # {{target or slug}}: {{mode}} ({{date}})
@@ -25,3 +25,8 @@ results}}. Not covered: {{what was skipped and why}}.
 ## What to fix first
 
 {{two or three lines}}
+
+## Fix loop
+
+{{only when /stackfoundry:fix-loop worked this report, one line per round, e.g. "- Round 1: fixed B1, B2 · ✅ B1, ⚠️ B2
+· new B5 · parked B3 (needs you). Stopped: clean."}}

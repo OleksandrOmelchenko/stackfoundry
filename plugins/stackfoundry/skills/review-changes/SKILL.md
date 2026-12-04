@@ -1,7 +1,7 @@
 ---
 name: review-changes
 description: Review uncommitted work, unpushed commits or a GitHub PR with independent reviewer agents in fresh sessions, then verify every finding against the code. Use to review a change or a PR before committing or merging.
-argument-hint: "[unpushed | pr <number> | <paths>]"
+argument-hint: "[unpushed | pr <number> | <paths>] [--into <report>]"
 ---
 
 # Review changes
@@ -43,6 +43,11 @@ So:
 | `pr <number>` | a pull request | `gh pr view <number>` and `gh pr diff <number>` (read-only) |
 | *paths* | just those files | `git diff HEAD -- <paths>`, plus any untracked among them |
 
+`--into <report>` merges the result into that bug report instead of starting a dated one (fix-loop uses it): new ids
+after the report's highest, never reused, ⬜ OPEN markers, the **Open** banner kept current, a finding already in the
+report merged into it rather than filed twice. A caller may name, with each path, the regions it changed (a function,
+a section); they go into every brief's `scope:` beside the file, since an uncommitted file's diff holds other work too.
+
 Untracked files never appear in `git diff`; new code is where the risk concentrates, so they are always listed.
 For a PR, reviewers need its head commit to read whole files: `git fetch origin pull/<n>/head` writes refs, so ask
 first, then reviewers read with `git show <sha>:<path>`; without it they review the diff alone, and the report
@@ -55,6 +60,8 @@ says so. Effort: the user's words win, else the repo's `defaultEffort` (`stackfo
    specialists the content scan names, generated files (regenerate, never review), unmapped files.
 3. **Dispatch, all in one message:**
    - `stackfoundry:change-reviewer`, always: the general correctness pass over the whole file list.
+   - A target whose `roles` (`targets.json`) leaves a role out gets no agent of that role from this step, and the
+     report says so.
    - Per touched code target, `stackfoundry:bug-hunter` with `mode: diff`, one per category (exactly one each):
      the target's *Emphasis* items, plus the pack-rulebook *Bug categories* whose *Look for* the diff touches
      (quick: Emphasis only; thorough: every category of the target). `materialized.bug-hunter` replaces it.
@@ -63,18 +70,24 @@ says so. Effort: the user's words win, else the repo's `defaultEffort` (`stackfo
      and say why: the content scan is a hint. A diff review has no web pass. The security reviewer reads no web
      page, and says under Not covered that advisories were not checked (`/stackfoundry:security-review-target`
      does that).
+   - Per touched UI target (a `capability-ux-*` pack, `webUi: true` or a `designSystem` block; `${CLAUDE_PLUGIN_ROOT}/reference/layers.md`; a target whose `roles` leaves `ui-craft-reviewer` out is skipped, and the report says so) whose templates,
+     components or styles the diff changes,
+     `stackfoundry:ui-craft-reviewer` (states, feedback, motion, themes, viewports, focus), scoped to those files.
+     `materialized.ui-craft-reviewer` replaces it.
    Brief each with `target`, `scope: files:` and `concurrency: read-only, do not build`. Nothing else. Split a large
    diff by target or area: a reviewer handed everything reviews nothing properly.
 4. **Deduplicate.** Keep the most specific statement of each finding and note who agreed; agreement between
    independent reviewers is signal.
 5. **Verify every finding before relaying it.** Check that the `file:line` says what the finding says; run each
    touched target's `gate.build` and `gate.lint` (meet the gate preconditions; ask before stopping anything you did
-   not start). Drop what the code refutes; downgrade what you could not check to 🟡 and say why.
+   not start), never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). Drop what the
+   code refutes; downgrade what you could not check to 🟡 and say why.
 6. **Rank** across reviewers into one list, 🔴 → 🟡 → 🔵, each with `file:line`, the rule or failure, and a fix.
    **Judgment calls** (wide-blast-radius renames, "these look alike but change for different reasons", anything
    needing product intent) go in their own section for a human.
-7. **Persist** when a 🔴 or 🟡 survives: `<docsRoot>/bug-reports/<date>-<slug>-review.md` from the template, ids
-   new and never reused, ⬜ OPEN markers, the **Open** banner; `stackfoundry tracker check <file>`; its README row.
+7. **Persist** when a 🔴 or 🟡 survives: `<docsRoot>/bug-reports/<date>-<slug>-review.md` from the template, or the
+   `--into` report (where every surviving finding goes, 🔵 included), ids new and never reused, ⬜ OPEN markers, the **Open** banner; `stackfoundry tracker check <file>`; its README row.
    A clean result stays in chat: "three reviewers, nothing above 🔵" is a real result. Never manufacture findings.
 
 ## Applying
@@ -94,7 +107,8 @@ Markers then flip through `/stackfoundry:fix-verify <target> --report <path>`.
 
 - `Bash`: `git diff`, `git ls-files --others --exclude-standard`, `gh pr view`/`gh pr diff`, `stackfoundry
   change-targets`, the gate commands, `stackfoundry tracker check`.
-- `Agent`: `subagent_type: "stackfoundry:change-reviewer"`, `"stackfoundry:bug-hunter"`, and each specialist, all
-  in one message. Their reports return to you; relay one verified list, never a raw agent report.
+- `Agent`: `subagent_type: "stackfoundry:change-reviewer"`, `"stackfoundry:bug-hunter"`,
+  `"stackfoundry:ui-craft-reviewer"` for UI diffs, and each specialist, all in one message. Their reports return to
+  you; relay one verified list, never a raw agent report.
 - `Read`/`Grep` to verify findings; `Write`/`Edit` for the report and its index row.
 - `AskUserQuestion` before fetching a PR head or stopping a service.

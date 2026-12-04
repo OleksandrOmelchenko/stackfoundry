@@ -76,6 +76,7 @@ Every skill starts from a plain request. A few to begin with:
 | Say | Runs |
 |---|---|
 | Write the feature the repo's way | `write-code` |
+| Build this screen, every state and theme checked live | `ui-implement` |
 | Write tests for the API | `write-tests` |
 | Run the tests my change needs | `run-tests` |
 | Find bugs in the desktop app | `bug-hunt` |

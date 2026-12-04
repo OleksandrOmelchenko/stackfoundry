@@ -20,7 +20,8 @@ argument-hint: "<pack-id | technology> [--refresh]"
 > (`${CLAUDE_PLUGIN_ROOT}/reference/extensions.md`). Your report names every extension you applied.
 
 Writes or refreshes **one** pack under `.stackfoundry/packs/<pack-id>/` and the rulebook generated from it,
-`.stackfoundry/rules/<pack-id>.md`, with each assistant's copy. The procedure and the rules for content are
+`.stackfoundry/rules/<pack-id>.md`, with each assistant's copy; for a UI-experience pack it may also record a target's
+`designSystem` in `targets.json` (step 1). The procedure and the rules for content are
 `${CLAUDE_PLUGIN_ROOT}/reference/pack-research.md`; the shape is `${CLAUDE_PLUGIN_ROOT}/reference/schemas/pack.schema.json`.
 
 ## 1. Resolve the pack
@@ -30,11 +31,17 @@ Writes or refreshes **one** pack under `.stackfoundry/packs/<pack-id>/` and the 
   (`${CLAUDE_PLUGIN_ROOT}/reference/layers.md`); it is added to those targets' `packs` in step 4.
 - Collect the inputs: versions and where they are pinned (the manifests, `ecosystems.json`), the files that use it
   (`Grep`), the existing conventions (formatter and analyzer config, base classes, the current rulebook), and the
-  exposure and stakes of the targets that use it.
+  exposure and stakes of the targets that use it. For a `capability-ux-*` pack, also each using target's
+  `designSystem` block from `targets.json`. A UI target with no block, or one with none of `docs`, `tokens`,
+  `designSkill` and `notes` (an empty block, or viewports only): ask init's design question first (docs, tokens,
+  themes, viewports, a design skill, or "none: follow the platform guidelines" into `notes`), show the change to `targets.json`, write
+  it, check it with `stackfoundry change-targets --all` (it validates the file: fix what it reports before going on) and record it with `stackfoundry manifest record
+  .stackfoundry/targets.json --template profile`, all before dispatching.
 
 ## 2. Research
 
-Dispatch `stackfoundry:stack-researcher` with those inputs, `exposure:`/`stakes:` of the targets, and
+Dispatch `stackfoundry:stack-researcher` with those inputs, `exposure:`/`stakes:` of the targets, `designSystem:`
+for a `capability-ux-*` pack, and
 `output: .stackfoundry/packs/<pack-id>/pack.json` for a new pack, or `.stackfoundry/packs/<pack-id>/pack.next.json` on
 a refresh (the current pack stays until the user takes the new one). With `--refresh`, also hand it the current pack, so it reports what changed since `researchedAt` (new releases,
 deprecations now in use, changed guidance) and keeps every `repoConvention` the team recorded. Then
@@ -63,10 +70,15 @@ deprecations now in use, changed guidance) and keeps every `repoConvention` the 
   lists the pack). Check each file's state first with
   `stackfoundry manifest diff --json`: **edited** by the team, or recorded as `merged` → show the regenerated text
   beside the current one and ask (take new · keep mine · merge by hand); untouched or new → write it.
-- New pack: add it to the targets' `packs`, regenerate each instruction file's block (`stackfoundry render-block
-  --write`), and regenerate the code-writer skill of each app model it changes (same edited-file rule).
-- `stackfoundry manifest record <pack.json> <rulebook> <its copies> --template research`, adding `--kind merged`
-  for a file kept or merged by hand.
+- New pack: add it to the targets' `packs`, check and record `targets.json` as in step 1, and regenerate each
+  instruction file's block (`stackfoundry render-block --write`).
+- **Code writers.** A new pack is a row in the *Read first* table of **every** code writer of the targets that use
+  it, and a `capability-ux-*` pack also turns on their *Visible changes* part; a `designSystem` recorded in step 1
+  feeds that part too. So after a new pack, or a refresh that recorded a `designSystem`, regenerate the writers of
+  those targets by `${CLAUDE_PLUGIN_ROOT}/reference/regenerating-code-writers.md`. When another skill runs this
+  one and says it regenerates the writers itself (`/stackfoundry:sync`), skip this step and say so in the report.
+- `stackfoundry manifest record <pack.json> <rulebook> <its copies> --template research`, adding
+  `--kind merged` for a file kept or merged by hand (writer copies are recorded as the code-writer rule says).
 - `stackfoundry size-check`: a rulebook past a limit goes back to the researcher to tighten, never truncated.
 
 ## 5. Report
@@ -76,10 +88,11 @@ Suggest `/stackfoundry:bug-hunt <target>` when new bug categories appeared. Do n
 
 ## Boundaries
 
-Writes only the pack, its rulebook, the targets' `packs` lists, the `CLAUDE.md` block row and the code-writer skills it
-affects. Never edits product code.
+Writes only the pack, its rulebook, and in `targets.json` the targets' `packs` lists and the `designSystem` block of
+a UI target that had none, or had none of `docs`, `tokens`, `designSkill` and `notes` (asked in step 1); then the
+`CLAUDE.md` block row and the code-writer skills it affects. Never edits product code.
 
 ## Tooling
 - `Agent` with `subagent_type: "stackfoundry:stack-researcher"`.
-- `Grep`/`Read` for the evidence, `Bash` for `stackfoundry manifest diff|record`, `render-block`, `size-check`, `Write`/`Edit` for the files.
-- `AskUserQuestion` for conflicts and edited-file choices.
+- `Grep`/`Read` for the evidence, `Bash` for `stackfoundry manifest diff|record`, `change-targets`, `render-block`, `size-check`, `Write`/`Edit` for the files.
+- `AskUserQuestion` for conflicts, edited-file choices and a UI target's design question.

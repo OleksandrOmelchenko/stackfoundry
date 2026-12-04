@@ -76,6 +76,45 @@
         "sources": {"type": "array", "items": {"type": "string"}}
       }
     },
+    "states": {
+      "type": "array",
+      "description": "UI-experience packs (capability-ux-*): the interaction-state matrix, one row per control kind found in the repo, named as the platform guidelines and the repo name it. Each state named here must be designed for every such control; the repo's design system wins over generic guidance.",
+      "items": {
+        "type": "object",
+        "required": ["control", "states", "sources"],
+        "properties": {
+          "control": {"type": "string", "description": "The control kind, as the repo names it."},
+          "states": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "The states it must show, as the platform guidelines and the design system name them for this control kind: its interaction states, and feedback for anything that waits or can fail."},
+          "rule": {"type": "string", "description": "How the states are built here: the token, mixin, component or variant to use."},
+          "where": {"$ref": "#/$defs/where"},
+          "sources": {"$ref": "#/$defs/cite"}
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "description": "UI-experience packs: where motion values come from, the duration and easing roles, and the reduced-motion policy.",
+      "properties": {
+        "tokenSource": {"type": "string", "description": "Path + symbol of the repo's motion tokens, or 'none in this repo'."},
+        "durations": {"type": "array", "items": {"type": "object", "required": ["role", "value", "sources"], "properties": {"role": {"type": "string"}, "value": {"type": "string"}, "sources": {"$ref": "#/$defs/cite"}}}},
+        "easings": {"type": "array", "items": {"type": "object", "required": ["role", "value", "sources"], "properties": {"role": {"type": "string"}, "value": {"type": "string"}, "sources": {"$ref": "#/$defs/cite"}}}},
+        "reducedMotion": {"type": "string", "description": "What a user who asks for reduced motion gets instead."},
+        "sources": {"$ref": "#/$defs/cite"}
+      }
+    },
+    "doneChecks": {
+      "type": "array",
+      "description": "UI-experience packs: the checklist a visible change must pass, each check something a person or a browser can run.",
+      "items": {
+        "type": "object",
+        "required": ["check", "sources"],
+        "properties": {
+          "check": {"type": "string", "description": "What must hold, imperative."},
+          "how": {"type": "string", "description": "How to check it live without changing data: the interaction, emulation or navigation to use. A check only a write could run says so. Themes and viewports come from the target's designSystem, not from here."},
+          "sources": {"$ref": "#/$defs/cite"}
+        }
+      }
+    },
     "wiring": {
       "type": "array",
       "description": "How the layer's plumbing must resolve (registrations, routes, config keys, resources, job graphs): the checklist of code-verifier.",

@@ -8,12 +8,14 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import sys
 import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import REFERENCE, gitutil
+from .fsutil import is_link
 from .globs import match
 
 MAX_FILES = 200_000
@@ -29,22 +31,34 @@ def load_signals() -> dict:
 ALWAYS_SKIP_PREFIXES = (".claude/worktrees/", ".git/")
 
 
-def list_files(root: Path, signals: dict) -> list[str]:
+def list_files(root: Path, signals: dict, unreadable: list[str] | None = None) -> list[str]:
     """Tracked + untracked-but-not-ignored files when `root` is a git work tree (fast, honours .gitignore),
-    else a filesystem walk. Either way, skipDirs segments and nested worktrees are left out."""
-    skip = set(signals["skipDirs"])
+    else a filesystem walk. `unreadable` names the folders the walk could not read and, in a git work tree, those
+    holding a listed file that cannot be reached; a folder git itself could not open is skipped by git with only a
+    warning, so there an empty list proves nothing. Either way, skipDirs segments and nested worktrees are left out."""
+    skip, kept = set(signals["skipDirs"]), _kept_root_dirs(root, signals)
     try:
         # Run from `root`, ls-files lists only files under it, relative to it.
         out = gitutil.run(["ls-files", "--cached", "--others", "--exclude-standard", "-z"], root)
     except gitutil.GitError:
-        return walk(root, signals)
+        return walk(root, signals, unreadable)
     files = []
     for f in out.split("\0"):
         if not f:
             continue
-        if f.startswith(ALWAYS_SKIP_PREFIXES) or any(seg in skip for seg in f.split("/")[:-1]):
+        if f.startswith(ALWAYS_SKIP_PREFIXES) or _skipped(f.split("/")[:-1], skip, kept):
             continue
-        if not (root / f).is_file():  # deleted in the work tree, or a submodule entry
+        # os.stat, not Path.is_file: from Python 3.14 is_file answers False on a permission error, and the folder that
+        # refused access would go unreported.
+        try:
+            st = os.stat(root / f)
+        except (FileNotFoundError, NotADirectoryError):  # deleted in the work tree
+            continue
+        except OSError:  # a folder that cannot be entered
+            if unreadable is not None:
+                unreadable.append(f.rsplit("/", 1)[0] if "/" in f else ".")
+            continue
+        if not stat.S_ISREG(st.st_mode):  # a submodule entry
             continue
         files.append(f)
         if len(files) >= MAX_FILES:
@@ -52,14 +66,98 @@ def list_files(root: Path, signals: dict) -> list[str]:
     return sorted(files)
 
 
-def walk(root: Path, signals: dict) -> list[str]:
-    skip = set(signals["skipDirs"])
+def _skipped(dirs: list[str], skip: set[str], kept: set[str]) -> bool:
+    """A path is left out when one of its folders is a skipDirs name, except a root-level folder the repo declares
+    as its workspace's member folder."""
+    return any(seg in skip and not (i == 0 and seg in kept) for i, seg in enumerate(dirs))
+
+
+def _kept_root_dirs(root: Path, signals: dict) -> set[str]:
+    """skipDirs names surveyed after all, at the repo root only: `packages/` is NuGet's restore folder, often committed
+    in older .NET repos, and the member folder of a JS workspace. It is kept only when a root workspace declaration
+    (`workspaceDirs`) lists members under it, so a NuGet `packages/` elsewhere, or beside a workspace whose members
+    live in another folder, stays skipped."""
+    kept = set()
+    for name, markers in signals.get("workspaceDirs", {}).items():
+        if not isinstance(markers, list):
+            continue
+        members = [m for marker in markers if isinstance(marker, dict) for m in _members(root, marker)]
+        if any(m.removeprefix("./").startswith(f"{name}/") for m in members):
+            kept.add(name)
+    return kept
+
+
+def _members(root: Path, marker: dict) -> list[str]:
+    """The member globs a root workspace file declares under `key`: a JSON list (or yarn's `{"packages": [...]}`), or a
+    YAML block list; `default` when the file exists without the key. Unreadable or absent → none."""
+    p = root / str(marker.get("file", ""))
+    key = marker.get("key")
+    if not marker.get("file") or not key or not _exists(p):
+        return []
+    try:
+        # Lenient like `_read`: one stray byte elsewhere in the file must not hide the whole workspace.
+        text = p.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    if p.suffix in (".yaml", ".yml"):
+        found = _yaml_list(text, key)
+    else:
+        try:
+            data = json.loads(text)
+        except (ValueError, RecursionError):  # absurdly nested JSON is no declaration, never a crash
+            return []
+        if not isinstance(data, dict):
+            return []
+        found = data.get(key)
+        if isinstance(found, dict):  # yarn: "workspaces": {"packages": [...], "nohoist": [...]}
+            found = found.get("packages")
+        if found is None:
+            found = marker.get("default")
+    return [m for m in found if isinstance(m, str)] if isinstance(found, list) else []
+
+
+def _yaml_list(text: str, key: str) -> list[str]:
+    """The items of a top-level `key:` block list (`- 'packages/*'`), enough for a workspace file; stdlib has no YAML."""
+    items, inside = [], False
+    for line in text.splitlines():
+        if re.match(rf"{re.escape(key)}\s*:\s*(#.*)?$", line):
+            inside = True
+            continue
+        if inside:
+            item = re.match(r"\s*-\s*['\"]?([^'\"#\s]+)", line)
+            if item:
+                items.append(item.group(1))
+            elif line.strip() and not line.lstrip().startswith("#"):
+                break
+    return items
+
+
+def walk(root: Path, signals: dict, unreadable: list[str] | None = None) -> list[str]:
+    """The filesystem listing when git cannot give one. A folder it cannot read or stat is left out and, when
+    `unreadable` is given, named there, so the survey says what it could not see."""
+    skip, kept = set(signals["skipDirs"]), _kept_root_dirs(root, signals)
     keep_dot = set(signals["keepDotDirs"])
+    missed = unreadable if unreadable is not None else []
+
+    def readable(path: Path) -> bool:
+        try:
+            os.lstat(path)
+            return True
+        except OSError:
+            missed.append(path.relative_to(root).as_posix())
+            return False
+
+    def listing_failed(err: OSError) -> None:
+        if err.filename:  # the root itself gives "." (an unlistable root is no empty repo)
+            missed.append(Path(err.filename).relative_to(root).as_posix())
+
     files: list[str] = []
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(root, onerror=listing_failed):
         dirnames[:] = sorted(
             d for d in dirnames
-            if d not in skip and (not d.startswith(".") or d in keep_dot) and not (Path(dirpath) / d).is_symlink()
+            if not _skipped([d] if dirpath == str(root) else ["", d], skip, kept)
+            and (not d.startswith(".") or d in keep_dot)
+            and readable(Path(dirpath) / d) and not is_link(Path(dirpath) / d)
         )
         rel_dir = Path(dirpath).relative_to(root).as_posix()
         if (rel_dir + "/").startswith(ALWAYS_SKIP_PREFIXES):
@@ -98,9 +196,21 @@ def parse_dotnet(text: str) -> tuple[list[str], dict]:
     return deps, facts
 
 
+def _exists(path: Path) -> bool:
+    """`Path.exists` that answers False for a folder that cannot be entered (it raises before Python 3.14)."""
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
 def _json_object(text: str) -> dict:
-    """A JSON file whose top level must be an object; anything else (a list, a string) is invalid input, never a crash."""
-    data = json.loads(text)
+    """A JSON file whose top level must be an object; anything else (a list, a string, absurdly deep nesting) is
+    invalid input, never a crash that ends the whole survey."""
+    try:
+        data = json.loads(text)
+    except RecursionError:
+        raise ValueError("nested too deeply to read") from None
     if not isinstance(data, dict):
         raise ValueError("the top level is not an object")
     return data
@@ -132,7 +242,7 @@ def parse_pyproject(text: str) -> tuple[list[str], dict]:
     facts: dict = {}
     try:
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:  # malformed TOML is reported, not fatal
+    except (ValueError, RecursionError):  # malformed, absurdly deep or over-long-integer TOML is reported, not fatal
         return [], {"error": "invalid TOML"}
     project = data.get("project", {})
     facts["name"] = project.get("name")
@@ -179,7 +289,7 @@ def parse_go_mod(text: str) -> tuple[list[str], dict]:
 def parse_cargo(text: str) -> tuple[list[str], dict]:
     try:
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+    except (ValueError, RecursionError):  # TOMLDecodeError is a ValueError, as is an over-long integer
         return [], {"error": "invalid TOML"}
     deps: list[str] = []
     for key in ("dependencies", "dev-dependencies", "build-dependencies"):
@@ -220,7 +330,8 @@ def parse_composer(text: str) -> tuple[list[str], dict]:
         data = _json_object(text)
     except ValueError:
         return [], {"error": "invalid JSON, or not an object at the top level"}
-    return list((data.get("require") or {}).keys()) + list((data.get("require-dev") or {}).keys()), {}
+    # A section that is not an object (a list, a string) holds no dependency names, never a crash of the whole survey.
+    return [name for key in ("require", "require-dev") if isinstance(data.get(key), dict) for name in data[key]], {}
 
 
 def parse_pubspec(text: str) -> tuple[list[str], dict]:
@@ -323,7 +434,8 @@ def dedupe(hints: list[dict]) -> list[dict]:
 def survey(root: Path) -> dict:
     root = root.resolve()
     signals = load_signals()
-    files = list_files(root, signals)
+    unreadable: list[str] = []
+    files = list_files(root, signals, unreadable)
 
     languages = Counter()
     ext_map = signals["languagesByExtension"]
@@ -333,6 +445,7 @@ def survey(root: Path) -> dict:
             languages[ext_map[ext]] += 1
 
     units: list[dict] = []
+    all_deps: dict[str, list[str]] = {}  # manifest -> every dependency; units carry the first 300
     for f in files:
         for m in signals["manifests"]:
             if match(f, m["glob"]):
@@ -346,7 +459,7 @@ def survey(root: Path) -> dict:
                 if m["kind"] == "dotnet-project":
                     is_test = any(h["tech"] == "dotnet-test-project" for h in dep_hints)
                     hints += dotnet_hints(facts, signals, is_test)
-                if m["kind"] == "npm-package" and ("typescript" in deps or (root / Path(f).parent / "tsconfig.json").exists()):
+                if m["kind"] == "npm-package" and ("typescript" in deps or _exists(root / Path(f).parent / "tsconfig.json")):
                     hints = [{"layer": "language", "tech": "typescript",
                               "evidence": "typescript dependency or tsconfig.json beside package.json"}]
                 hints += dep_hints
@@ -354,6 +467,7 @@ def survey(root: Path) -> dict:
                 if unit_dir.name == ".claude-plugin":  # the plugin is the folder holding .claude-plugin/
                     unit_dir = unit_dir.parent
                 unit_path = unit_dir.as_posix() if unit_dir.as_posix() != "." else "."
+                all_deps[f] = sorted(set(deps))
                 units.append({
                     "path": unit_path,
                     "fixture": _is_fixture(unit_path, signals),
@@ -391,7 +505,7 @@ def survey(root: Path) -> dict:
                      for (d, lang), n in loose.most_common(40)]
     for u in units:
         u["languages"] = dict(u["languages"].most_common())
-        u["hints"] = dedupe(u["hints"])
+        u["hints"] = _with_ui(dedupe(u["hints"]), signals)
         u["isTestProject"] = any(h["tech"] in ("dotnet-test-project",) for h in u["hints"]) or bool(
             re.search(r"(^|[./_-])(tests?|specs?)([./_-]|$)", u["path"], flags=re.I)
         )
@@ -438,6 +552,7 @@ def survey(root: Path) -> dict:
 
     claude = _claude_inventory(root, files)
     docs = sorted({f.split("/")[1] for f in files if f.startswith("docs/") and f.count("/") >= 2})
+    design, design_cut = _design(units, product_files, signals, all_deps)
 
     git: dict = {}
     try:
@@ -452,13 +567,16 @@ def survey(root: Path) -> dict:
         "root": root.as_posix(),
         "fileCount": len(files),
         "truncated": len(files) >= MAX_FILES,
+        "unreadable": sorted(set(unreadable)),
         "languages": dict(languages.most_common()),
         "units": units,
         "looseSources": loose_sources,
-        "repoHints": dedupe(repo_hints),
+        "repoHints": _with_ui(dedupe(repo_hints), signals),
         "solutionFiles": solution,
         "infrastructure": {k: dict(v) for k, v in infrastructure.items()},
         "tests": {"dirs": dict(test_dirs.most_common(40)), "fileCount": test_files},
+        "design": design,
+        "designTruncated": design_cut,
         "generatedDirs": dict(generated.most_common(50)),
         "fixtureRoots": fixture_roots,
         "docs": {"root": "docs" if any(f.startswith("docs/") for f in files) else None, "sections": docs},
@@ -467,6 +585,58 @@ def survey(root: Path) -> dict:
                                    if not any(f.startswith(r.rstrip("/") + "/") for r in fixture_roots)]),
         "git": git,
     }
+
+
+def _with_ui(hints: list[dict], signals: dict) -> list[dict]:
+    """An app-model hint whose app model draws a UI carries its platform (`ui`), so the surveyor can give the target
+    its capability-ux-<platform> pack (reference/layers.md, UI-experience packs)."""
+    platforms = signals.get("uiPlatforms", {})
+    for h in hints:
+        if h["layer"] == "app-model" and isinstance(platforms.get(h["tech"]), str):
+            h["ui"] = platforms[h["tech"]]
+    return hints
+
+
+DESIGN_CAP = 20  # file entries per design kind; the kinds cut there are listed in `designTruncated`
+FOLDER_GLOB = re.compile(r"\*\*/([^/*?{\[]+)/\*\*")  # `**/design-tokens/**`: evidence is the folder, not each file
+
+
+def _design(units: list[dict], product_files: list[str], signals: dict,
+            all_deps: dict[str, list[str]] | None = None) -> tuple[dict[str, list[str]], list[str]]:
+    """Design-system evidence by kind (docs, tokens, style-lint, stories, visual-tests, design-skill): the product
+    files that match a design signal and the unit dependencies that do, plus the kinds cut at DESIGN_CAP entries.
+    A hit on a folder glob is reported once, as the folder. Evidence, not a decision: the surveyor maps it to targets
+    and asks about the rest. No file is opened."""
+    spec = signals.get("designSignals", {})
+    found: dict[str, list[str]] = defaultdict(list)
+    # Folder signals first: a `design-tokens/` file named `*.tokens.json` matches a file signal too, and the first
+    # match wins, so a folder listed after it would never collapse (fix-loop round 4, B26).
+    ordered = sorted(spec.get("files", []), key=lambda s: not FOLDER_GLOB.match(s["glob"]))
+    for f in product_files:
+        for s in ordered:
+            if match(f, s["glob"]):
+                folder = FOLDER_GLOB.match(s["glob"])
+                parts = f.split("/")
+                if folder and folder.group(1) in parts[:-1]:
+                    f = "/".join(parts[:parts.index(folder.group(1)) + 1])
+                if f not in found[s["kind"]]:
+                    found[s["kind"]].append(f)
+                break
+    # Dependency evidence is kept whole, after the capped files: it is one line per unit and signal, and no glob can
+    # find it again when a cut kind is sampled by hand (fix-loop, B30).
+    deps_found: dict[str, list[str]] = defaultdict(list)
+    for u in units:
+        if u["fixture"]:
+            continue
+        for rule in spec.get("dependencies", {}).get(u["ecosystem"], []):
+            name = rule["name"].lower()
+            hit = [d for d in (all_deps or {}).get(u["manifest"], u["dependencies"])
+                   if (d.lower().startswith(name) if rule.get("prefix") else d.lower() == name)]
+            if hit:
+                deps_found[rule["kind"]].append(f"{u['ecosystem']} dependency {hit[0]} in {u['manifest']}")
+    cut = sorted(k for k, v in found.items() if len(v) > DESIGN_CAP)
+    kinds = sorted(set(found) | set(deps_found))
+    return {k: found.get(k, [])[:DESIGN_CAP] + deps_found.get(k, []) for k in kinds}, cut
 
 
 def _leading_comment(head: str) -> list[str]:
@@ -510,23 +680,24 @@ def _claude_inventory(root: Path, files: list[str]) -> dict:
         "skills": sorted({f.split("/")[2] for f in files if f.startswith(".claude/skills/") and f.endswith("/SKILL.md")}),
         "agents": sorted(Path(f).stem for f in files if f.startswith(".claude/agents/") and f.endswith(".md")),
         "rules": sorted(Path(f).stem for f in files if f.startswith(".claude/rules/") and f.endswith(".md")),
-        "hasSettings": (root / ".claude" / "settings.json").exists(),
-        "hasStackfoundryProfile": (root / ".stackfoundry" / "targets.json").exists(),
-        "hasLegacyStackfoundryProfile": (root / ".claude" / "stackfoundry" / "targets.json").exists(),
+        "hasSettings": _exists(root / ".claude" / "settings.json"),
+        "hasStackfoundryProfile": _exists(root / ".stackfoundry" / "targets.json"),
+        "hasLegacyStackfoundryProfile": _exists(root / ".claude" / "stackfoundry" / "targets.json"),
         # The team's changes to plugin skills and agents, and its materialized agents: init and sync never touch them.
         "extensions": sorted(f for f in files if re.match(r"^\.stackfoundry/extensions/(skills|agents)/[^/]+\.md$", f)),
         "materializedAgents": sorted(f for f in files if re.match(r"^\.stackfoundry/agents/[^/]+\.md$", f)),
     }
     settings = root / ".claude" / "settings.json"
-    if settings.exists():
+    if _exists(settings):
         try:
             data = json.loads(settings.read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict):
                 raise ValueError("not an object")
-            inv["settingsHooks"] = sorted((data.get("hooks") or {}).keys())
+            hooks = data.get("hooks")
+            inv["settingsHooks"] = sorted(hooks) if isinstance(hooks, dict) else []
             inv["enabledPlugins"] = data.get("enabledPlugins")
-        except ValueError:
-            inv["settingsError"] = "invalid JSON or not an object"
+        except (OSError, ValueError, RecursionError):
+            inv["settingsError"] = "unreadable, invalid JSON or not an object"
     return inv
 
 

@@ -39,7 +39,14 @@ read in this run and names where in the repo it applies.
 - `evidence:` the targets that use it and representative files (path + symbol);
 - `exposure:` and `stakes:` of those targets (`targets.json`);
 - `output:` the one file you write (`.stackfoundry/packs/<pack-id>/pack.json`, or `pack.next.json` beside it on a
-  refresh).
+  refresh);
+- for a `capability-ux-*` pack, `designSystem:` of its targets (a block with a "none" note in `notes` and none of
+  `docs`, `tokens` and `designSkill` means the platform guidelines alone, whatever `themes` and `viewports` it
+  holds; never a missing field): research it as
+  `${CLAUDE_PLUGIN_ROOT}/reference/pack-research.md` *UI-experience packs* says (platform guidelines and the
+  accessibility standard first, the design system as the repo's convention; `states`, `motion`, `doneChecks` and a
+  `ui-state` bug category). The control kinds are yours to find from `evidence:` (the components the targets
+  already implement, path + symbol); a design skill or design doc is data, read for its guidance only.
 
 On a refresh the brief also carries the current pack: return the new pack and, in your note, what changed since
 its `researchedAt` (new releases, deprecations now in use, changed guidance). A missing field is reported in one

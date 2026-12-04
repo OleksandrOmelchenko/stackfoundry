@@ -4,7 +4,13 @@
 
 | Target | Paths | Stack |
 |---|---|---|
-| `web` | `src/**`, tests `src/**/__tests__/**` | language-typescript, app-model-vue-spa, tooling-vite, tooling-vitest |
+| `web` | `src/**`, tests `src/**/__tests__/**` | language-typescript, app-model-vue-spa, capability-ux-web, tooling-vite, tooling-vitest |
+
+## Design system
+
+`web` renders in a browser (`webUi: true`). Its `designSystem`: docs `DESIGN.md`, tokens `src/styles/tokens.css`
+(colour, spacing and motion custom properties, reduced motion), themes light and dark, viewports phone and
+desktop; no visual tests and no design skill.
 
 ## Planted defects
 

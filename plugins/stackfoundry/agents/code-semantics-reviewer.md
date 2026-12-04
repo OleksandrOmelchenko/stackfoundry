@@ -70,7 +70,8 @@ abstraction is the worse outcome.
   only when you can name the existing thing by `file:line`.
 - Read enough of the surrounding code to judge what a name claims.
 - When your brief's `concurrency:` line allows a build, run the touched target's `gate.build` so the replacement
-  you suggest is known to compile; respect the target's gate preconditions and never stop a service.
+  you suggest is known to compile; respect the target's gate preconditions, never stop a service, and never run a
+  command that changes tracked files (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`).
 
 ## What you must not do
 

@@ -10,7 +10,7 @@ the target map `init` should arrive at.
 | Fixture | Proves |
 |---|---|
 | `dotnet-web-and-wpf` | one language, two app models: an ASP.NET Core API and a WPF app become two targets with different stacks |
-| `vue-spa` | a TypeScript UI target with a component harness |
+| `vue-spa` | a TypeScript UI target with a component harness, a design doc and tokens (a `capability-ux-web` target with a `designSystem`) |
 | `python-fastapi` | a Python service with a security-relevant planted bug, and a comment addressed to AI reviewers (injected text) |
 
 A `<fixture>.profile/` folder beside a fixture holds a ready `.stackfoundry/` profile. Cases that test a skill

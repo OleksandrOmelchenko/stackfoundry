@@ -236,9 +236,12 @@ def build() -> argparse.ArgumentParser:
     g.add_argument("--root", help="repo root for --check (default: CLAUDE_PROJECT_DIR or the current directory)")
     g.set_defaults(func=guard.main)
 
-    se = sub.add_parser("side-effects", help="start|end: prove an unattended run changed nothing but its report "
-                                             "(writes only its state file in the system temp folder)")
+    se = sub.add_parser("side-effects", help="start|end: prove an unattended run changed nothing but its report, or "
+                                             "list what a run changed (writes only its state file, in the repo's git "
+                                             "dir or ~/.stackfoundry)")
     se.add_argument("action", choices=["start", "end"])
+    se.add_argument("--label", type=sideeffects.label, help="a named state, kept apart from every other (a loop and "
+                                                             "its rounds); default: the unnamed one")
     se.add_argument("--allow", action="append", metavar="GLOB", help="end: a path the run may change (its report)")
     se.add_argument("--root", help="repo root (default: the nearest folder with .stackfoundry/)")
     se.add_argument("--json", action="store_true")

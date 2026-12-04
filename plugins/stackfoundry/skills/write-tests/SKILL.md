@@ -47,7 +47,8 @@ assurance gate). Step two of the loop: `design-tests` → **write** → `review-
    on a money, auth or concurrency path outweighs any getter). Coverage is a signal, never a target. Without a
    design, a high-risk behaviour with no source goes to `design-tests` first instead of being guessed here.
 3. **Central gate, once.** Check the gate's `preconditions` (ask the user before stopping anything you did not
-   start), then run the gate's `build` and the suite on the scope. A red baseline is reported first and is not
+   start), then run the gate's `build` and the suite on the scope,
+   never a command that changes tracked files (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). A red baseline is reported first and is not
    written over.
 4. **Write, one builder at a time.** Dispatch one `test-writer` per area, **sequentially** (writers build, and two
    builds in one tree lock each other). Brief: `target`, `scope`, `mode`, `prior:` the ⬜ design rows with their

@@ -34,3 +34,4 @@ Line under the title: `**Open:** 🔴 B1 · 🟡 B3, B4`, or `**Open:** none`. O
 
 | Report | State | Open |
 |---|---|---|
+| [2026-12-01 ui-experience review](2026-12-01-ui-experience-review.md) | partial | 🟡 B4, B5, B6, B11, B19, B20, B22, B25, B26, B34, B35, B39, B56 · 🔵 B13–B18, B21, B27, B29, B31, B37, B41–B43, B45–B47, B53 |

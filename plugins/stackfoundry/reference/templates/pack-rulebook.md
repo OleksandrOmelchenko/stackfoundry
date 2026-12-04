@@ -1,5 +1,5 @@
 ---
-templateVersion: 1
+templateVersion: 2
 output: .stackfoundry/rules/{{pack-id}}.md
 ---
 ---
@@ -26,6 +26,24 @@ Applies to: {{targets}}. Versions in use: {{version — where pinned}}.
 | Category | Look for | Failure |
 |---|---|---|
 {{one row per bugCategory}}
+
+{{the next three sections only for a UI-experience pack (capability-ux-*) that has them:}}
+
+## Interaction states
+
+| Control | States | Rule |
+|---|---|---|
+{{one row per states entry: control kind, its states, how they are built here and where, [source keys]}}
+
+## Motion
+
+{{motion.tokenSource; one bullet per duration and easing role with its value; motion.reducedMotion}}
+
+## Done checks
+
+A visible change is finished when each of these holds:
+
+{{one "- [ ] check How: how [source keys]" line per doneChecks entry}}
 
 ## Wiring
 

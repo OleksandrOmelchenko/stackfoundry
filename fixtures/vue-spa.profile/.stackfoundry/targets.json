@@ -9,10 +9,12 @@
       "summary": "Public shop front-end (Vue single-page app).",
       "paths": ["src/**", "vite.config.ts", "package.json"],
       "testPaths": ["src/**/__tests__/**"],
-      "packs": ["language-typescript", "app-model-vue-spa", "tooling-vite", "tooling-vitest"],
+      "packs": ["language-typescript", "app-model-vue-spa", "capability-ux-web", "tooling-vite", "tooling-vitest"],
       "exposure": "public",
       "stakes": ["money"],
       "webUi": true,
+      "designSystem": {"docs": ["DESIGN.md"], "tokens": ["src/styles/tokens.css"], "themes": ["light", "dark"],
+                       "viewports": ["phone", "desktop"], "visualTests": [], "notes": "Motion tokens and the reduced-motion override live in tokens.css."},
       "gate": {"build": ["npm run build"], "test": ["npm test"]},
       "tests": [{"name": "vitest", "kind": "component", "command": "npm test", "paths": ["src/**/__tests__/**"]}],
       "profile": ".stackfoundry/targets/web.md"

@@ -52,12 +52,21 @@ def check_sources(doc: dict, errors: list[str]) -> dict:
             errors.append(f"source [{key}]: {src['url']!r} names no real host; re-research it (research-stack)")
         elif not DATE.fullmatch(str(src.get("accessed", ""))):
             errors.append(f"source [{key}] needs an accessed date (YYYY-MM-DD)")
+        if isinstance(src, dict):
+            errors += [f"source [{key}] {f} must be a string" for f in ("title", "version")
+                       if f in src and not isinstance(src[f], str)]
     return sources
 
 
 def check_cited(items, section: str, sources: dict, errors: list[str], required: tuple[str, ...] = ()) -> None:
-    """Each item of a section cites known source keys and carries its required fields."""
-    for i, item in enumerate(items or []):
+    """Each item of a section cites known source keys and carries its required fields. A wrong shape (the section not
+    a list, `sources` not a list of keys) is an error naming the field, never an exception."""
+    if items is None:
+        return
+    if not isinstance(items, list):
+        errors.append(f"{section} must be a list")
+        return
+    for i, item in enumerate(items):
         where = f"{section}[{i}]"
         if not isinstance(item, dict):
             errors.append(f"{where} must be an object")
@@ -65,6 +74,8 @@ def check_cited(items, section: str, sources: dict, errors: list[str], required:
         cited = item.get("sources")
         if not cited:
             errors.append(f"{where} cites no source")
+        elif not isinstance(cited, list) or not all(isinstance(k, str) for k in cited):
+            errors.append(f"{where}.sources must be a list of source keys")
         else:
             missing = [k for k in cited if k not in sources]
             if missing:
@@ -72,6 +83,8 @@ def check_cited(items, section: str, sources: dict, errors: list[str], required:
         for field in required:
             if not item.get(field):
                 errors.append(f"{where} needs '{field}'")
+        if "where" in item and not (isinstance(item["where"], list) and all(isinstance(w, str) for w in item["where"])):
+            errors.append(f"{where}.where must be a list of path + symbol strings")
 
 
 def check_plain_text(doc, errors: list[str]) -> None:

@@ -16,6 +16,27 @@ nothing else that matters to a code writer, bug hunter or tester.
 Ids are short, lower-case and kebab-case, named after the thing people search for: `csharp`, `typescript`,
 `aspnet-core`, `wpf`, `nuxt-ssr`, `vue-spa`, `efcore`, `oidc-server`, `xunit`, `vitest`, `github-actions`.
 
+### UI-experience packs
+
+Framework docs say whether UI code is correct; they rarely say whether it feels finished. That is a capability of its
+own, crossing every UI app model on one platform: **`capability-ux-<platform>`** (`web`, `android`, `ios`, `winui`,
+`wpf`, `maui`, …). Every target whose app model draws an interface gets one, beside a `designSystem` block in `targets.json`.
+`stackfoundry survey` marks the app models listed in `detect-signals.json` `uiPlatforms` with `ui: <platform>`; for
+any other (a server-rendered one) the surveyor and sync ask when the code shows an interface.
+
+**A UI target**, wherever a skill or agent says so, is a target with a `capability-ux-*` pack, `webUi: true` or a
+`designSystem` block. One with none of the three is not reviewed for UI craft; a test project's `ui:` mark never
+makes one. A target takes one ux pack: a unit that draws on two platforms (web components hosted in a native shell)
+is split into two targets, one per platform.
+
+| Owns | Researched from | Rulebook `paths:` |
+|---|---|---|
+| the states every control kind must show (interaction and feedback: loading, empty, error), motion and its reduced-motion fallback, visible focus, how a screen behaves across the target's recorded viewports and themes, and the checks a visible change must pass | the platform's own interface guidelines and the accessibility standard the product is held to, then the repo's design system (`designSystem`: docs, tokens, themes, viewports, visual tests, a design skill), which wins | the UI target's component, template and style folders |
+
+The pack adds three sections to the usual ones, `states`, `motion` and `doneChecks`, and a `ui-state` bug category
+([`pack-research.md`](pack-research.md), *UI-experience packs*). The target's code-writer skill asks the state
+question and verifies live from it; `ui-implement` runs the loop; `ui-craft-reviewer` reviews against it.
+
 ## Telling app models apart
 
 One language, several app models, decided by strong signals and never by the language alone:
@@ -62,6 +83,8 @@ The schema is [`schemas/pack.schema.json`](schemas/pack.schema.json); research p
   cited (URL, version, access date);
 - **bugCategories**: what a bug hunter checks for this layer, each with the failure it causes;
 - **testing**: which layer of test proves what, the harness, the runner commands, flaky-test traps;
+- for a UI-experience pack, **states**, **motion** and **doneChecks**: the interaction-state matrix per control kind,
+  the motion tokens and reduced-motion policy, and the checklist a visible change must pass;
 - **performance** and **security** notes;
 - **upgrade**: where the version is pinned, lock-step partners, release-note and migration-guide URLs;
 - **sources**: every URL read, with the version it describes and the date it was read.

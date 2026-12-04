@@ -41,8 +41,8 @@ Every skill of the plugin is in exactly one row, most-asked first (`verify-plumb
 
 | Group | Skills |
 |---|---|
-| Write and test code | `write-code`, `write-tests`, `run-tests`, `design-tests`, `review-tests`, `fix-tests`, `scaffold-test-harness`, `setup-mutation`, `write-benchmarks`, `run-benchmarks` |
-| Find and fix problems | `bug-hunt`, `debug`, `fix-ci`, `fix-verify`, `security-review-target`, `threat-model`, `performance-review`, `flaky-watch` |
+| Write and test code | `write-code`, `ui-implement`, `write-tests`, `run-tests`, `design-tests`, `review-tests`, `fix-tests`, `scaffold-test-harness`, `setup-mutation`, `write-benchmarks`, `run-benchmarks` |
+| Find and fix problems | `bug-hunt`, `fix-loop`, `debug`, `fix-ci`, `fix-verify`, `security-review-target`, `threat-model`, `performance-review`, `flaky-watch` |
 | Stay current: stack news, updates and scheduled checks | `tech-radar`, `check-updates`, `schedule`, `act-on-radar`, `act-on-updates`, `radar-digest`, `bump`, `bump-all`, `check-formats`, `stackfoundry-radar` |
 | Review a change | `review-changes`, `quality-review`, `quality-sweep`, `change-targets`, `prune-comments` |
 | Plan what's next | `whats-next`, `backlog`, `plan-feature`, `implement-plan`, `retire-plan`, `elaborate-plan`, `docs-reconciler` |

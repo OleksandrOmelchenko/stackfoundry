@@ -76,13 +76,13 @@
     },
     ".claude/skills/claude-code-plugin-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "4",
+      "templateVersion": "5",
       "sha256": "3e2bf55fece8529ddfa99144e114d6983544be1955b25c55176cfb857b4eeeac",
       "kind": "generated"
     },
     ".claude/skills/python-cli-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "4",
+      "templateVersion": "5",
       "sha256": "d3cab7ff3b95366009edbcd85f3e98f37d163276c9fab83531a36c4ff8843758",
       "kind": "generated"
     },

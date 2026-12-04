@@ -73,7 +73,8 @@ stack calls for them:
 
 Run the target's `gate.build` and `gate.lint` (and a compile or validate step for CI or infrastructure files when
 the tool is installed: say so when it is not), as `concurrency:` permits. Red is 🔴. Never run a deploy, a workflow
-dispatch, a provisioning run against a real host, or anything that writes outside the build output.
+dispatch, a provisioning run against a real host, or any command that changes tracked files
+(`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`; a skipped one goes under Not covered).
 
 ## What you must not do
 

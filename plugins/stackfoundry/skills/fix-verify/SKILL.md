@@ -50,8 +50,10 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
    `--report` → each ✅/⚠️ finding and the files it names. No change in the target → say so, stop.
 3. **Gate once, centrally, before fan-out.** The target's `gate.build` and `gate.lint`, then the tests the change
    needs (`stackfoundry select-tests [--base <ref>]`; `--report` → the target's `gate.test`). Meet the target
-   profile's gate preconditions; ask before stopping anything you did not start. A fix in a red build cannot be
-   CONFIRMED.
+   profile's gate preconditions; ask before stopping anything you did not start. The verification is read-only on
+   code: never a command that changes tracked files
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). A fix in a red
+   build cannot be CONFIRMED.
 4. **Fan out.** One verifier per fix, **all in one message**: `stackfoundry:web-fix-verifier` when the target has
    `webUi: true` (pass the running app's URL in `session:`; if the app is not running, ask the user to start it or
    accept UNVERIFIABLE for the live part), else `stackfoundry:fix-verifier`; `materialized.fix-verifier` replaces

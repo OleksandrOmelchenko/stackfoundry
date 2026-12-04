@@ -61,14 +61,15 @@ approved separately. Rules: `.stackfoundry/rules/testing.md` (§2 layers, §3 do
    other placeholder is filled), `paths`, `covers`, `shuffle`, `coverage`; `gate.test` and
    `gate.preconditions`), the target profile's *Where things are* section, and the pins in `ecosystems.json`.
    **Show the diff, ask, then apply.** Then `stackfoundry gate record` for each command proven here and
-   `stackfoundry render-target <target> --write`, which renders the *Gate* section from `targets.json`. Check the mapping with
+   `stackfoundry render-target <target> --write`, which renders the *Gate* section from `targets.json`. A changed
+   `gate` feeds the target's code writers: regenerate them by `${CLAUDE_PLUGIN_ROOT}/reference/regenerating-code-writers.md`. Check the mapping with
    `stackfoundry select-tests --files <one source file of the target>`: the new suite must be selected.
 8. **Report**: files created, dependencies added, the proven commands with their results, what was left out, and the
    next step `/stackfoundry:design-tests <target>`.
 
 ## Boundaries
 
-- Writes only what the user approved. Production code changes are listed and approved one by one, never slipped in.
+- Writes only what the user approved, and the code writers that list the target's gate (step 7). Production code changes are listed and approved one by one, never slipped in.
 - No second runner beside an existing one, no mocked database the application owns, no fixed port or machine path.
 - No git writes.
 
