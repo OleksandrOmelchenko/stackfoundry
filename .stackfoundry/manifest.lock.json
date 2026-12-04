@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "0.6.0",
+  "pluginVersion": "0.7.0",
   "files": {
     ".claude/CLAUDE.md": {
       "template": "reference/templates/instructions-block.md",
@@ -11,13 +11,13 @@
     ".claude/rules/app-model-claude-code-plugin.md": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "183c23fedbd6995fa33d295232433d6a12e806ed37675495d3f5e7d031543374",
+      "sha256": "fa37c9a6e19e50684e712c559d8b732d6325a785c5f7ac39e5f7865cb0b5ae6d",
       "kind": "generated"
     },
     ".claude/rules/app-model-python-cli.md": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "0729cdfb3c8e6280aaa43336dd243220721df6ff01705d8cb84294f922c658ed",
+      "sha256": "f28a9c3de433100bb3bb6c386aed1592a7f602ca960bb565b56ffa744968adfa",
       "kind": "generated"
     },
     ".claude/rules/capability-claude-code-marketplace.md": {
@@ -113,13 +113,13 @@
     ".stackfoundry/packs/app-model-claude-code-plugin/pack.json": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "ee37e4fcf8c00796fb0ca3cc6c4edcc99d8a8975a6f3316b09a2efc381a393d4",
+      "sha256": "63509c0e111f5fbf71d6b0d1337f4b955247ac0bdb1eed3022327f9f559901ae",
       "kind": "generated"
     },
     ".stackfoundry/packs/app-model-python-cli/pack.json": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "3f99339d41133d1dea94dce0b22fbe800151ac46c91f1cb33a5b344ce72a709e",
+      "sha256": "3df0d980327156d42d5984e72ae366b50d52f63e292c0a1d50dcb746f3f17f18",
       "kind": "generated"
     },
     ".stackfoundry/packs/capability-claude-code-marketplace/pack.json": {
@@ -173,13 +173,13 @@
     ".stackfoundry/rules/app-model-claude-code-plugin.md": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "391cec64019fbe81d7edc08dbb8153b49d5f3c7f3501fa45618fcf5e0689d48a",
+      "sha256": "d76858a7933d0efa2e8c6d79a7e6c8a83197d4c7e112d85778b075dc619488bf",
       "kind": "generated"
     },
     ".stackfoundry/rules/app-model-python-cli.md": {
       "template": "research",
       "templateVersion": "research",
-      "sha256": "5bc17a99e1f240f9063c925e23fd1aa4c655b7ac7ba0bcd4eec68957f01789dd",
+      "sha256": "9ec637947ad8caf2f0c5fd2b1299c6a7a0a0070ff7857c6c382ad6d425ef474a",
       "kind": "generated"
     },
     ".stackfoundry/rules/capability-claude-code-marketplace.md": {

@@ -21,7 +21,7 @@ this skill is the decision procedure. Read them before editing.
 1. **Can this path block the session?** On the hook path (`guard` without `--check`) every outcome exits 0, and
    only `deny` or `ask` is ever emitted; a crash, a usage error or a bad `guards.json` must mean "no opinion", never
    a deny of every tool call and never an `allow`. Canonical: `plugins/stackfoundry/scripts/stackfoundry/guard.py` `main`, `decide`,
-   `_decision`.
+   `answer`.
 2. **Does this subcommand write?** Only documented writers write, through a temp file in the destination folder
    and `os.replace`; read-only ones open nothing for writing. Canonical: `plugins/stackfoundry/scripts/stackfoundry/manifest.py`
    `write_json`. Its help in `cli.py` `build()` starts with `(read-only)` or names what it writes.

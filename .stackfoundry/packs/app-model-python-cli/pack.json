@@ -2,255 +2,298 @@
   "schemaVersion": 1,
   "id": "app-model-python-cli",
   "layer": "app-model",
-  "title": "Standard-library Python CLI that is also a Claude Code PreToolUse hook",
-  "covers": "subcommand contract, the guard's hook contract, fail-open",
-  "researchedAt": "2026-11-09",
+  "title": "Standard-library Python CLI that is also the pre-tool hook of several assistants",
+  "covers": "subcommand and exit-code contract, the guard's hook contract per assistant, fail-open, atomic writes",
+  "researchedAt": "2026-12-04",
   "versions": [
-    {"version": ">= 3.11 (floor; argparse/json/sys from the stdlib)", "pinnedIn": "plugins/stackfoundry/scripts/stackfoundry.sh (ok(): sys.version_info >= (3, 11))", "latest": "3.15 (released 2026-10-09; docs at 3.15.2)"},
-    {"version": "Claude Code hooks contract (PreToolUse, hookSpecificOutput; onFailure needs >= v2.1.295)", "pinnedIn": "plugins/stackfoundry/hooks/hooks.json (not pinned: tracks the user's Claude Code)", "latest": "docs read 2026-11-09"}
+    {"version": ">= 3.11 (floor; argparse/json/sys/subprocess from the stdlib)", "pinnedIn": "plugins/stackfoundry/scripts/stackfoundry.sh ok() sys.version_info >= (3, 11); .githooks/pre-commit; .github/workflows/ci.yml matrix [\"3.11\", \"3.x\"]", "latest": "3.15.2 (2026-10-25); 3.11.18 is the newest 3.11, security-only until 2027-10"},
+    {"version": "Claude Code hooks contract (PreToolUse, hookSpecificOutput, onFailure from v2.1.295, Bash matcher covers Monitor commands from v2.1.314)", "pinnedIn": "plugins/stackfoundry/hooks/hooks.json (tracks the user's Claude Code); CI validates with @anthropic-ai/claude-code@2.1.319 (.github/workflows/ci.yml)", "latest": "hooks reference read 2026-12-04 names features up to v2.1.335"},
+    {"version": "Codex hooks contract (PreToolUse, hookSpecificOutput deny; ask unsupported)", "pinnedIn": "plugins/stackfoundry/com.openai/hooks.json (generated; guard --client codex)", "latest": "Codex hooks page read 2026-12-04 (describes the current release, no version number)"}
   ],
   "targets": ["cli"],
   "rulebookPaths": ["plugins/stackfoundry/scripts/**", "plugins/stackfoundry/hooks/**"],
   "rules": [
     {
-      "rule": "On the hook path (`guard` without --check, and the launcher when its first argument is `guard`), exit 0 in every outcome. Never let exit code 2 reach Claude Code: not from cli.main's 'could not run' branch, not from an argparse usage error, not from a new early return.",
-      "why": "For PreToolUse, exit 2 is a blocking error: Claude Code stops the tool call and shows stderr as the reason, even if the JSON says allow. argparse exits 2 on any usage error, so one renamed subcommand or one extra argument in hooks.json would block every Edit, Write, Bash and PowerShell call in the session. Other non-zero codes without JSON are non-blocking, so they fail open.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py main (except Exception -> return 0)", "plugins/stackfoundry/scripts/stackfoundry/cli.py main (returns 2 for ProfileError/GitError/OSError/ValueError) and build() 'guard' parser", "plugins/stackfoundry/scripts/stackfoundry.sh ([ \"${1:-}\" = \"guard\" ] && exit 0)"],
-      "sources": ["cc-hooks", "cc-hooks-guide", "py-argparse"]
+      "rule": "On the hook path (`guard` without --check, and either launcher when its first argument is `guard`), exit 0 in every outcome. Never let exit code 2 reach the assistant: not from an argparse usage error, not from cli.main's could-not-run branch, not from a new early return or a print outside guard.main's try.",
+      "why": "For PreToolUse, exit 2 is a blocking error: the call stays blocked even if the JSON says allow, so one bad argument in hooks.json would block every Edit, Write and shell call of the session. Codex also blocks on exit 2. Other codes are non-blocking failures and, with onFailure continue, the call goes ahead.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py main (SystemExit from parse_args with argv[0] == guard -> return 0; internal error -> 0 for guard)", "plugins/stackfoundry/scripts/stackfoundry/guard.py main (except Exception around decide; print(out) sits after the try)", "plugins/stackfoundry/scripts/stackfoundry/cli.py main (ProfileError/GitError/OSError/ValueError/RecursionError -> 2 for every command, guard included)", "plugins/stackfoundry/scripts/stackfoundry.sh and stackfoundry.ps1 (no usable Python and first argument guard -> exit 0)"],
+      "sources": ["cc-hooks", "cc-hooks-guide", "codex-hooks", "py-argparse", "py-sys"]
     },
     {
-      "rule": "Only emit `deny` or `ask` from the guard, and enforce that whitelist in decide() itself, not only in `guard --check`. Never pass a decision value read from guards.json through unchecked.",
-      "why": "`allow` skips the permission prompt and `defer` ends the turn. guards.json is repo content (untrusted). decide() currently returns `c.get(\"decision\", \"deny\")` as-is, so a guards.json entry with `\"pattern\": \".*\", \"decision\": \"allow\"` would turn the guard into an auto-approver for every shell command. check_file() flags the value, but the hook never calls check_file().",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py decide (commands loop, _decision(c.get(\"decision\", \"deny\"), ...))", "plugins/stackfoundry/scripts/stackfoundry/guard.py check_file (validates deny|ask only for --check)"],
+      "rule": "The guard only ever denies or asks. Normalize every decision read from repo content to deny or ask inside the hook path itself (any other guards.json value becomes ask), never only in `guard --check`, and never emit `allow`, `defer` or `updatedInput` for a decision.",
+      "why": "`allow` skips the permission prompt and `defer` ends the turn in -p runs. guards.json is untrusted repo content, so a passed-through `\"decision\": \"allow\"` with pattern `.*` would turn the guard into an auto-approver. A hook's deny holds in every permission mode, including bypassPermissions, so deny and ask are the only answers a guard needs.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _guards_verdict (decision not in deny|ask -> ask)", "plugins/stackfoundry/scripts/stackfoundry/guard.py verdict (strictest of _guards_verdict and roles.verdict by STRICTNESS)", "plugins/stackfoundry/scripts/stackfoundry/guard.py check_file (reports the bad value under --check)"],
+      "repoConvention": "Cursor blocks on empty output, so guard.answer and both launchers print {\"permission\": \"allow\"} for Cursor's no-opinion case only (reference/clients.md). Keep that exception confined to the no-opinion path.",
       "sources": ["cc-hooks", "cc-hooks-guide"]
     },
     {
-      "rule": "Return the decision as `hookSpecificOutput` with `hookEventName: \"PreToolUse\"`, `permissionDecision` and `permissionDecisionReason`. Do not use the top-level `decision`/`reason` fields, and do not use `updatedInput`.",
-      "why": "The top-level `decision`/`reason` fields are deprecated for PreToolUse. A field at the wrong level is ignored with no error in the transcript, so the guard silently stops guarding. `updatedInput` replaces the whole tool input, and rewrites from several hooks are not merged.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _decision"],
-      "sources": ["cc-hooks", "cc-hooks-guide"]
+      "rule": "For Claude Code and Codex, return the decision as `hookSpecificOutput` with `hookEventName: \"PreToolUse\"`, `permissionDecision` and `permissionDecisionReason`. Do not use the top-level `decision`/`reason` fields for these two, and keep each other assistant's shape in its own branch of answer().",
+      "why": "Top-level decision/reason are deprecated for PreToolUse in Claude Code. A field at the wrong level is ignored with no error in the transcript, so the guard silently stops guarding. Codex rejects unsupported fields by marking the hook failed and letting the call continue.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py answer (claude-code and codex branch; copilot, cursor, gemini, antigravity branches)"],
+      "sources": ["cc-hooks", "cc-hooks-guide", "codex-hooks"]
     },
     {
-      "rule": "On the hook path, stdout carries exactly one JSON object and nothing else: no print() for diagnostics, no banner, no BOM. Put diagnostics on stderr and print 'no opinion' as empty stdout.",
-      "why": "Claude Code only parses stdout as JSON when it starts with `{`. Otherwise it logs the output as plain text and drops the decision, and the transcript shows no error, so a protected file becomes editable without anyone noticing.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py main (print(json.dumps(result)) only when result)"],
+      "rule": "Where an assistant cannot ask for this event, turn an ask into a deny whose reason says to get the user's go-ahead. Set can_ask per event in normalize(), never assume ask is universal.",
+      "why": "Codex parses `ask` but does not support it: the hook run is marked failed and the tool call continues, so an ask-level rule (git writes, a role rule) would silently allow the call.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py normalize (can_ask=False for codex shell and apply_patch, cursor edits and Shell, gemini)", "plugins/stackfoundry/scripts/stackfoundry/guard.py answer (ask and not can_ask -> deny)"],
+      "sources": ["codex-hooks"]
+    },
+    {
+      "rule": "On the hook path, stdout carries exactly one JSON object and nothing else: no print() for diagnostics, no second object. Merge a warning into the same object as `systemMessage` (Claude Code only), put diagnostics on stderr, and print no opinion as empty stdout.",
+      "why": "Claude Code reads stdout as JSON only when it is a single object; output that does not start with `{` is plain text, so the decision is dropped with no error in the transcript, and text that starts with `{` but does not parse is a failure. Git Bash can source the user's profile, whose echo output then precedes the JSON.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py main (print(out) only when out)", "plugins/stackfoundry/scripts/stackfoundry/guard.py decide (systemMessage merged into the decision object, claude-code only)"],
       "sources": ["cc-hooks", "cc-hooks-guide"]
     },
     {
       "rule": "Read the hook event from sys.stdin.buffer and decode it explicitly with utf-8-sig, never through text-mode sys.stdin. Read every repo JSON file with encoding=\"utf-8-sig\".",
-      "why": "Before 3.15, a pipe on Windows uses the ANSI code page, so non-ASCII paths get mangled and stop matching their globs. -I also ignores PYTHONUTF8/PYTHONIOENCODING. json raises ValueError on a leading BOM, and the guard turns that ValueError into 'no opinion'.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py main (sys.stdin.buffer.read().decode(\"utf-8-sig\"))", "plugins/stackfoundry/scripts/stackfoundry/profile.py, pack.py load, manifest.py (read_text(encoding=\"utf-8-sig\"))"],
+      "why": "On Windows, pipes use the ANSI code page, and -I ignores every PYTHON* variable, so a user cannot fix it from the environment: non-ASCII paths get mangled and stop matching their globs. json raises ValueError on a leading BOM, and the guard turns that into no opinion.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py main (sys.stdin.buffer.read().decode(\"utf-8-sig\")), _load", "plugins/stackfoundry/scripts/stackfoundry/profile.py, pack.py load, manifest.py load, roles.py _definition (read_text(encoding=\"utf-8-sig\"))"],
       "sources": ["py-sys", "py-json", "py-cmdline"]
     },
     {
-      "rule": "Pass encoding= (and newline=\"\\n\" on writes) to every open/read_text/write_text and to subprocess text=True. Do not rely on the UTF-8 default that arrived in Python 3.15.",
-      "why": "The floor is 3.11. On 3.11 to 3.14 without an explicit encoding, Windows uses the locale code page. Launching with -I ignores PYTHONUTF8, so a user cannot fix it from the environment. The result is mojibake in reports and file names that drop out of change sets.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/*.py (every read_text/write_text call already passes encoding)", "plugins/stackfoundry/scripts/stackfoundry/gitutil.py run (text=True, encoding=\"utf-8\")"],
-      "until": "the floor reaches 3.15 (UTF-8 mode default, PEP 686)",
-      "sources": ["py-whatsnew-315", "py-cmdline", "py-sys"]
+      "rule": "Pass encoding= (and newline= on writes) to every open, read_text, write_text, os.fdopen and to subprocess text mode. Do not rely on the UTF-8 default that arrived in Python 3.15.",
+      "why": "The floor is 3.11. Without UTF-8 mode, text I/O and subprocess text mode use the locale encoding, and UTF-8 mode is on by default only from 3.15 (PEP 686). The result on 3.11 to 3.14 on Windows is mojibake in reports and file names that drop out of change sets.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/fsutil.py atomic_write (os.fdopen encoding=\"utf-8\", newline)", "plugins/stackfoundry/scripts/stackfoundry/gitutil.py run (text=True, encoding=\"utf-8\", errors=\"replace\")"],
+      "until": "the floor reaches 3.15",
+      "sources": ["py-os", "py-subprocess", "py-sys"]
     },
     {
-      "rule": "Keep the guard fast and local: no git subprocess, no repo walk, no unbounded work on the hook path. Stay well inside the 10 s timeout in hooks.json.",
-      "why": "A timed-out PreToolUse command hook does not block the tool call; with onFailure \"continue\" it proceeds through the normal permission flow. A slow guard therefore disables itself silently, and it runs on every Edit, Write, Bash and PowerShell call.",
-      "where": ["plugins/stackfoundry/hooks/hooks.json (\"timeout\": 10, \"onFailure\": \"continue\")", "plugins/stackfoundry/scripts/stackfoundry/guard.py decide, _governing_root"],
-      "sources": ["cc-hooks", "cc-hooks-guide"]
+      "rule": "Keep the guard fast and local: no git subprocess, no repo walk, no network, nothing unbounded. Limit it to one stdin read, one stat per ancestor folder for guards.json, cached role lookups and in-memory regex checks, well inside the 10 s timeout in hooks.json.",
+      "why": "With onFailure continue, a timed-out PreToolUse hook does not block, so a slow guard disables itself silently on every Edit, Write and shell call. Matching hooks run in parallel, and in Code Mode a hook that does not finish refuses the call unless onFailure is set.",
+      "where": ["plugins/stackfoundry/hooks/hooks.json (\"timeout\": 10, \"onFailure\": \"continue\")", "plugins/stackfoundry/scripts/stackfoundry/guard.py _chain, _roots, _rendered_copy (lazy import of clients), _unreadable_warning", "plugins/stackfoundry/scripts/stackfoundry/roles.py _definition, _plugin_roles (lru_cache)"],
+      "sources": ["cc-hooks", "cc-hooks-guide", "cc-code-mode"]
     },
     {
-      "rule": "Choose the governing guards.json from the edited file's path (or the command's cwd), not from CLAUDE_PROJECT_DIR alone. Normalize first: tool_input.file_path is absolute but arrives with backslashes on Windows, and `..` and case must be folded before the paths meet the globs.",
-      "why": "CLAUDE_PROJECT_DIR stays at the original root inside a worktree, so a nested repo would be guarded by the wrong profile. Comparing raw strings lets `gen/../gen/x` or a different-case path bypass a deny.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _governing_root, _absolute, _relative"],
+      "rule": "Apply every guards.json from the target's folder (or the command's working folder) up to the filesystem root, plus the project root's, and let the strictest answer win. Skip a file that does not load or is empty, so it can never lift a rule above it. Normalize paths before they meet the globs: resolve against the event cwd, normpath, forward slashes, case-fold where the filesystem is case-insensitive.",
+      "why": "tool_input.file_path is absolute and arrives with backslashes on Windows. Comparing raw strings lets `gen/../gen/x`, a relative path or a different-case spelling bypass a deny, and the hooks reference tells hook authors to check for `..` traversal. Choosing a single nearest file would let a planted empty guards.json in a subfolder switch the rules off.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _chain, _roots, _guards_verdict, _absolute, _relative", "plugins/stackfoundry/scripts/stackfoundry/globs.py match (CASE_INSENSITIVE_FS)"],
+      "sources": ["cc-hooks"]
+    },
+    {
+      "rule": "Judge shell commands segment by segment (parsed argv per segment), and fall back to whole-string patterns only when the command cannot be split. Repo `commands` patterns see the whole command text, quoted parts included, and say so in the reason.",
+      "why": "In Code Mode a `git push` run in a subfolder reaches the hook as `cd 'app' && git push`, and the docs tell PreToolUse hooks to check each part of a compound command. A check anchored at the start of the string misses the write.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _git_or_gh_write (shellwords.segments, GIT_WRITE/GH_WRITE fallback)", "plugins/stackfoundry/scripts/stackfoundry/guard.py _guards_verdict (commands loop, reason suffix)"],
+      "sources": ["cc-code-mode"]
+    },
+    {
+      "rule": "Read the acting role from `agent_type` for Claude Code only, and treat it as the agent the hook fires in: a subagent, or the whole session when it was started with --agent. Never infer a role for other assistants.",
+      "why": "Claude Code sends agent_id and agent_type when a hook fires inside a subagent, and agent_type also when the session uses --agent; PreToolUse fires for subagent tool calls with the same configured hooks. A role check that assumes the main session never carries agent_type would judge a --agent session as that role.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py normalize (agent from event agent_type, claude-code only)", "plugins/stackfoundry/scripts/stackfoundry/roles.py module docstring ('The main session sends none') and resolve"],
       "sources": ["cc-hooks"]
     },
     {
       "rule": "Keep the exit-code contract for every subcommand: 0 = ran clean, 1 = ran and found something, 2 = could not run (bad input or a usage error). A crash must not read as a verdict.",
-      "why": "Callers branch on the code. argparse already uses 2 for usage errors and Unix convention uses 2 for syntax errors, so a missing file that returned 1 would read as 'found problems'.",
+      "why": "Callers branch on the code. argparse exits 2 on a usage error and Unix convention uses 2 for command-line syntax errors and 1 for other errors, so a missing file that returned 1 would read as 'found problems'.",
       "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py main", "plugins/stackfoundry/scripts/stackfoundry/pack.py main"],
-      "repoConvention": "cli.py main documents and enforces 0/1/2. The guard is the deliberate exception and always exits 0 (see the first rule).",
+      "repoConvention": "cli.py main documents and enforces 0/1/2, and maps an unexpected exception to 2 rather than letting a traceback exit 1. The guard is the deliberate exception and always exits 0 (see the first rule).",
       "sources": ["py-argparse", "py-sys"]
     },
     {
-      "rule": "Register each subcommand under add_subparsers(dest=\"command\", required=True) with set_defaults(func=...), and start its help with '(read-only)' or name exactly what it writes. Keep the module docstring's list of writers in step with the help text.",
-      "why": "A parser without set_defaults(func) fails at args.func with an AttributeError instead of a usage error. Without required=True, a bare `stackfoundry` gets no command. Skills decide whether a call is safe from the '(read-only)' marker, so a writer labelled read-only gets called where writes are forbidden.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py build", "plugins/stackfoundry/scripts/stackfoundry/cli.py module docstring (record|forget, pack render --out)"],
+      "rule": "Register each subcommand under add_subparsers(dest=\"command\", required=True, parser_class=_Parser) with set_defaults(func=...), and start its help with '(read-only)' or name exactly what it writes. Keep the module docstring's list of writers in step with the help text.",
+      "why": "A parser without set_defaults(func) fails at args.func with an AttributeError instead of a usage error. Without required=True a bare `stackfoundry` gets no command. Skills decide whether a call is safe from the '(read-only)' marker, so a writer labelled read-only gets called where writes are forbidden.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py build", "plugins/stackfoundry/scripts/stackfoundry/cli.py module docstring (the writers list)"],
       "sources": ["py-argparse"]
     },
     {
-      "rule": "Write files only from the subcommands documented as writers, through a temp file in the destination folder followed by os.replace. Read-only subcommands open nothing for writing.",
-      "why": "os.replace is atomic only on success and may fail across filesystems, so the temp file must sit next to the target. An interrupted direct write leaves a truncated manifest or rulebook. A stray write from a read-only subcommand breaks the promise the skills rely on.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/manifest.py write_json (mkstemp dir=path.parent)", "plugins/stackfoundry/scripts/stackfoundry/pack.py main (--out: .<name>.tmp + os.replace)"],
+      "rule": "Keep allow_abbrev=False on every parser through cli._Parser, including sub-parsers, and still pass full long option names from skills and tests.",
+      "why": "allow_abbrev defaults to True, so an abbreviation that works today (`--ro` for `--root`) turns into an 'ambiguous option' usage error, exit 2, once a second option shares the prefix. A sub-parser created without parser_class=_Parser would silently get the default back.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py _Parser, build (parser_class=_Parser)"],
+      "sources": ["py-argparse"]
+    },
+    {
+      "rule": "Write files only from the subcommands documented as writers, through fsutil.atomic_write (temp file in the destination folder, os.replace, temp removed on any exception). The guard's only write is its once-a-session marker in the temp folder, created exclusively and never through a symlink.",
+      "why": "os.replace may fail across filesystems and is atomic only when it succeeds, so the temp file must sit next to the target. An interrupted direct write leaves a truncated manifest or rulebook, and a stray write from a read-only subcommand breaks the promise skills rely on.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/fsutil.py atomic_write", "plugins/stackfoundry/scripts/stackfoundry/manifest.py write_json", "plugins/stackfoundry/scripts/stackfoundry/pack.py main (--out)", "plugins/stackfoundry/scripts/stackfoundry/guard.py _unreadable_warning (O_CREAT|O_EXCL, O_NOFOLLOW where available)"],
       "sources": ["py-os"]
     },
     {
-      "rule": "Run external programs by absolute path with a list argv, never shell=True and never a bare name resolved from the user's repo directory.",
-      "why": "On Windows, a bare name passed with shell=False is searched for without cwd overriding the lookup. Batch files (.bat/.cmd) are run through a shell that parses their arguments with no escaping. Either lets a planted binary in an untrusted repo run.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/gitutil.py git_exe, run"],
+      "rule": "Run external programs by absolute path with a list argv, never shell=True, never a bare name resolved from the user's repo folder, and never a .bat or .cmd file.",
+      "why": "On Windows with shell=False, cwd does not override where a bare name is looked up, and the docs recommend a fully qualified path. Batch files run through a shell that parses their arguments with no escaping. Either lets a planted binary in an untrusted repo run.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/gitutil.py git_exe (absolute PATH entries, .exe only on Windows), run", "plugins/stackfoundry/scripts/stackfoundry.sh abspath; plugins/stackfoundry/scripts/stackfoundry.ps1 (IsPathRooted)"],
       "sources": ["py-subprocess"]
     },
     {
-      "rule": "In hooks.json, wrap ${CLAUDE_PLUGIN_ROOT} in double quotes in the shell-form command (or switch to exec form with args), and never write state under the plugin root.",
-      "why": "Unquoted, the path splits on spaces, which are common in Windows user paths, so the hook fails to start. The plugin root changes when the plugin updates, so state written there is lost. Use ${CLAUDE_PLUGIN_DATA} or the repo's .stackfoundry/ instead.",
-      "where": ["plugins/stackfoundry/hooks/hooks.json PreToolUse command"],
+      "rule": "In hooks.json, keep ${CLAUDE_PLUGIN_ROOT} inside double quotes in the shell-form command (or move to exec form with args), and never write state under the plugin root.",
+      "why": "Unquoted, a path with spaces splits and the hook fails to start (claude plugin validate warns). The plugin root changes on every update, so state written there is lost; use ${CLAUDE_PLUGIN_DATA} or the repo's .stackfoundry/.",
+      "where": ["plugins/stackfoundry/hooks/hooks.json PreToolUse command (sh \"${CLAUDE_PLUGIN_ROOT}/scripts/stackfoundry.sh\" guard)"],
+      "repoConvention": "The docs now recommend exec form (args) whenever a hook references a path placeholder. This repo keeps shell form through `sh` (hooks.json; .claude/rules/authoring.md 'Hooks call sh \"${CLAUDE_PLUGIN_ROOT}/scripts/stackfoundry.sh\"'), which the docs still accept when the placeholder is quoted. Follow the repo; see questions.",
       "sources": ["cc-plugins-ref", "cc-hooks"]
-    },
-    {
-      "rule": "Pass full long option names when calling the CLI from skills and tests. When adding an option, check it does not make an existing prefix ambiguous.",
-      "why": "argparse's allow_abbrev defaults to True. An abbreviation that works today (`--ro` for `--root`) becomes an 'ambiguous option' usage error, exit 2, once a second option shares the prefix.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py build (ArgumentParser without allow_abbrev=False)"],
-      "sources": ["py-argparse"]
     }
   ],
   "bugCategories": [
     {
       "name": "hook-blocking-exit",
-      "lookFor": "Any path from hook start to exit that can end in code 2: a raise or return outside guard.main's try, argparse errors from hooks.json arguments, cli.main's `return 2`, or the launcher not exiting 0 for `guard`.",
-      "failure": "Claude Code treats exit 2 as deny, so every Edit/Write/Bash/PowerShell call in the session is blocked with a stderr message.",
+      "lookFor": "Any path from hook start to exit that can end in code 2: an argparse error not caught by cli.main's guard branch, cli.main's OSError/ValueError branch reached from guard (a print or decode outside guard.main's try), a launcher branch that does not exit 0 for guard.",
+      "failure": "Claude Code and Codex treat exit 2 as a block, so every matched Edit, Write and shell call in the session is refused with the stderr text.",
       "severityHint": "blocker",
-      "sources": ["cc-hooks", "cc-hooks-guide", "py-argparse"]
+      "sources": ["cc-hooks", "codex-hooks", "py-argparse"]
     },
     {
       "name": "hook-decision-escalation",
-      "lookFor": "A permissionDecision whose value comes from repo content without a deny|ask whitelist, or any code path that emits `allow`, `defer` or `updatedInput`.",
+      "lookFor": "A decision whose value comes from repo content without the deny|ask normalization, or any path that emits allow, defer or updatedInput, other than Cursor's no-opinion allow.",
       "failure": "Repo-controlled config auto-approves tool calls (allow skips the permission prompt) or rewrites them.",
       "severityHint": "blocker",
       "sources": ["cc-hooks"]
     },
     {
       "name": "hook-stdout-pollution",
-      "lookFor": "print() or warnings written to stdout on the hook path, JSON preceded by text or a BOM, or a decision field placed outside hookSpecificOutput.",
-      "failure": "Claude Code treats the output as plain text and ignores the decision with no visible error, so the protection is off.",
+      "lookFor": "print() or warnings to stdout on the hook path, two JSON objects, a warning printed beside the decision instead of merged as systemMessage, or a decision field outside hookSpecificOutput for Claude Code or Codex.",
+      "failure": "The assistant reads the output as plain text or a parse failure and ignores the decision, with no visible error, so the protection is off.",
       "severityHint": "blocker",
       "sources": ["cc-hooks", "cc-hooks-guide"]
     },
     {
+      "name": "hook-client-mismatch",
+      "lookFor": "An ask sent to an assistant or event that cannot ask (can_ask left True), a decision written in another assistant's shape, or detect() keys that one assistant's event could carry by accident (a new Claude Code field named like another assistant's marker).",
+      "failure": "Codex marks the hook failed and runs the call, or an assistant ignores an answer in the wrong shape, so an ask-level rule silently allows.",
+      "severityHint": "blocker",
+      "sources": ["codex-hooks", "cc-hooks"]
+    },
+    {
       "name": "guard-silent-fail-open",
-      "lookFor": "A new guards.json key, regex or tool name that decide() skips on error (re.error, KeyError caught by the broad except, a tool missing from EDIT_TOOLS/SHELL_TOOLS or from the hooks.json matcher) with no matching check in check_file(). Also new slow work on the hook path.",
+      "lookFor": "A guards.json key, regex or tool name that the hook skips on error (re.error, a non-dict entry, a tool name normalize() does not map, a matcher that omits it) with no matching check in check_file(). Also new slow work on the hook path.",
       "failure": "The rule the user configured is never applied and nothing reports it, because fail-open is by design and timeouts also proceed.",
       "severityHint": "confirm",
       "sources": ["cc-hooks", "cc-hooks-guide"]
     },
     {
       "name": "path-match-bypass",
-      "lookFor": "Comparing a tool_input path to a glob without normpath, backslash-to-slash conversion, case folding on Windows, or resolving against the event cwd. Also choosing guards from CLAUDE_PROJECT_DIR instead of the target's nearest profile.",
-      "failure": "A generated file is hand-edited through a relative, `..`, backslash or different-case spelling, or a worktree is guarded by the wrong profile.",
+      "lookFor": "A tool_input path compared to a glob without resolving against cwd, normpath, forward slashes or case folding; a guards.json chain where a nested, empty or broken file replaces the rules above instead of adding to them.",
+      "failure": "A generated file is hand-edited through a relative, `..`, backslash or different-case spelling, or a planted nested file switches the repo's rules off.",
       "severityHint": "blocker",
       "sources": ["cc-hooks"]
     },
     {
       "name": "locale-encoding-io",
-      "lookFor": "open/read_text/write_text/subprocess text mode without encoding=, text-mode sys.stdin for hook input, json.loads on text that may carry a BOM, or print of non-ASCII output before cli.main's reconfigure.",
+      "lookFor": "open/read_text/write_text/os.fdopen/subprocess text mode without encoding=, text-mode sys.stdin for hook input, json.loads on text that may carry a BOM, or non-ASCII output printed before cli.main's reconfigure.",
       "failure": "On Windows with Python 3.11 to 3.14: mojibake, UnicodeDecodeError (exit 2), or non-ASCII paths that no longer match their globs.",
       "severityHint": "confirm",
-      "sources": ["py-sys", "py-json", "py-whatsnew-315"]
+      "sources": ["py-sys", "py-json", "py-os"]
     },
     {
       "name": "read-only-writes",
-      "lookFor": "A subcommand labelled '(read-only)' that calls write_text, open(..., 'w'), mkdir, os.replace, or a git write; a writer without temp-file + os.replace.",
+      "lookFor": "A subcommand labelled '(read-only)' that calls write_text, open(..., 'w'), mkdir, os.replace or a git write; a writer that does not go through fsutil.atomic_write.",
       "failure": "Skills call it where writes are forbidden and it changes the user's repo, or an interrupted write leaves a truncated manifest or rulebook.",
       "severityHint": "blocker",
       "sources": ["py-os", "py-argparse"]
     }
   ],
   "testing": {
-    "layers": "Subprocess tests prove the contract: run the CLI as Claude Code does, with `python -I cli.py <subcommand>`, JSON bytes on stdin, and CLAUDE_PROJECT_DIR set, then assert the exit code and parse stdout as JSON. In-process tests of decide()/check_file() cover the matching logic. One launcher test runs through `sh scripts/stackfoundry.sh` to prove the interpreter lookup and the fail-open exit.",
+    "layers": "Subprocess tests prove the contract: run the CLI as the hook does (python -I cli.py guard), raw UTF-8 bytes on stdin, CLAUDE_PROJECT_DIR set, then assert exit code 0 and parse stdout as one JSON object in the assistant's shape. In-process tests of decide(), normalize() and check_file() cover matching and per-assistant answers. Launcher tests run scripts/stackfoundry.sh and stackfoundry.ps1 to prove the interpreter lookup and the fail-open exit.",
     "harness": [
       "tests/_support.py run_cli, TempRepo, write",
-      "tests/test_guard.py GuardTests.run_guard (asserts returncode 0 and parses hookSpecificOutput)",
-      "tests/test_self_run_fixes.py guard_bytes, GuardEncodingTests, GuardScopeTests",
+      "tests/test_guard.py GuardTests.run_guard, NestedGuardsTests, test_the_launcher_runs_the_guard, test_the_powershell_launcher_runs_the_guard",
+      "tests/test_guard_clients.py CodexTests, CopilotTests, CursorTests, GeminiTests, AntigravityTests, DetectionTests",
+      "tests/test_guard_roles.py ReadOnlyRoleTests, ControlPlaneTests",
+      "tests/test_self_run_fixes.py guard_bytes, GuardEncodingTests, GuardScopeTests, Loop3HardeningTests",
+      "tests/test_blue_gaps.py UnreadableGuardsWarningTests, GitBashWarningTests",
       "tests/test_survey.py SurveyTests.test_cli_prints_json_and_writes_nothing"
     ],
     "commands": ["python -m unittest discover -s tests -t ."],
     "traps": [
-      "run_cli sends stdin as text. To prove non-ASCII handling, feed raw UTF-8 bytes with guard_bytes, as Claude Code does.",
+      "run_cli sends stdin as text. To prove non-ASCII handling, feed raw UTF-8 bytes with guard_bytes, as the assistants do.",
       "Set CLAUDE_PROJECT_DIR in the test env, or the guard picks up the developer's own repo profile.",
-      "The launcher test is skipped when `sh` is missing (Windows without Git Bash), so the fail-open exit of scripts/stackfoundry.sh goes untested there.",
-      "Not covered yet: a test that a guards.json `\"decision\": \"allow\"` is never emitted; a test that `guard` with an unexpected argument still exits 0 (today argparse exits 2); a writes-nothing check for each read-only subcommand beyond survey."
+      "The launcher tests are skipped when `sh` or `pwsh` is missing, so the fail-open exit of a launcher goes untested on that machine.",
+      "Not covered yet: guard exiting 0 when printing its answer raises OSError (cli.main maps OSError to 2 for every command); a Claude Code event carrying agent_type from a --agent session; a writes-nothing check for each read-only subcommand beyond survey."
     ],
-    "sources": ["cc-hooks", "py-sys"]
+    "sources": ["cc-hooks", "codex-hooks", "py-sys"]
   },
   "wiring": [
     {
-      "check": "The hooks.json PreToolUse matcher lists exactly the tools in guard.EDIT_TOOLS and guard.SHELL_TOOLS. Matchers are case-sensitive exact names when they contain only letters and `|`.",
-      "failure": "A tool decide() handles never reaches the hook, or the hook runs for tools it ignores.",
-      "where": ["plugins/stackfoundry/hooks/hooks.json matcher", "plugins/stackfoundry/scripts/stackfoundry/guard.py EDIT_TOOLS, SHELL_TOOLS"],
-      "sources": ["cc-hooks", "cc-hooks-guide"]
+      "check": "The hooks.json matcher lists exactly the Claude Code tool names normalize() maps (Edit, Write, MultiEdit, NotebookEdit; Bash, PowerShell in SHELL_LABELS), as exact case-sensitive names separated by `|`, and keeps `Bash` so Monitor commands reach the guard too.",
+      "failure": "A tool normalize() handles never reaches the hook, or the hook runs for tools it ignores. A Bash matcher also runs for Monitor commands (v2.1.314+), where deny and ask apply.",
+      "where": ["plugins/stackfoundry/hooks/hooks.json matcher", "plugins/stackfoundry/scripts/stackfoundry/guard.py normalize, SHELL_LABELS"],
+      "sources": ["cc-hooks", "cc-tools-ref"]
     },
     {
-      "check": "The hooks.json command calls the `guard` subcommand that cli.build() registers, with no arguments argparse would reject.",
-      "failure": "argparse exits 2 and blocks every matched tool call.",
-      "where": ["plugins/stackfoundry/hooks/hooks.json command", "plugins/stackfoundry/scripts/stackfoundry/cli.py build ('guard')"],
+      "check": "detect() tells the assistants apart only by keys the others never send: Claude Code's common fields (session_id, prompt_id, transcript_path, cwd, permission_mode, hook_event_name, agent_id, agent_type) include no turn_id, which is Codex's extension. Generated hook files for other assistants pass --client explicitly.",
+      "failure": "An event is answered in another assistant's shape, or an ask goes to an assistant that cannot ask.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py detect", "plugins/stackfoundry/com.openai/hooks.json (guard --client codex)"],
+      "sources": ["cc-hooks", "codex-hooks"]
+    },
+    {
+      "check": "The hooks.json command calls the `guard` subcommand that cli.build() registers, with only arguments its parser accepts.",
+      "failure": "A usage error; cli.main turns it into no opinion for guard, so the guard silently stops guarding instead of blocking.",
+      "where": ["plugins/stackfoundry/hooks/hooks.json command", "plugins/stackfoundry/scripts/stackfoundry/cli.py build ('guard'), main"],
       "sources": ["py-argparse", "cc-hooks"]
     },
     {
-      "check": "hooks.json keeps the top-level `hooks` wrapper, a `timeout` in seconds, and `onFailure: \"continue\"` (honoured from Claude Code v2.1.295).",
-      "failure": "Without the wrapper the hooks file does not load. A missing timeout falls back to the 600 s default.",
+      "check": "hooks.json keeps the top-level `hooks` wrapper, a `timeout` in seconds and `onFailure: \"continue\"` (honoured from Claude Code v2.1.295).",
+      "failure": "Without the wrapper the hooks file does not load. Without a timeout the 600 s default applies. Without Git Bash on Windows, onFailure unset makes any exit other than 0 or 2 block the call.",
       "where": ["plugins/stackfoundry/hooks/hooks.json"],
       "sources": ["cc-plugins-ref", "cc-hooks"]
     },
     {
-      "check": "Every sub-parser in cli.build() calls set_defaults(func=...) and its help says '(read-only)' or what it writes; each new subcommand has a test module in tests/.",
-      "failure": "AttributeError at args.func, or a writer that skills treat as read-only.",
+      "check": "Every sub-parser in cli.build() calls set_defaults(func=...), uses parser_class=_Parser, and its help says '(read-only)' or what it writes; each new subcommand has a test module in tests/.",
+      "failure": "AttributeError at args.func, abbreviations re-enabled, or a writer that skills treat as read-only.",
       "where": ["plugins/stackfoundry/scripts/stackfoundry/cli.py build"],
       "sources": ["py-argparse"]
     }
   ],
   "performance": [
     {
-      "note": "The guard runs before every matched tool call, and matching hooks run in parallel. Keep it to one stdin read, one upward walk for guards.json and in-memory regex checks. Interpreter start-up is already part of each call, so do not add imports of heavy modules or subprocesses to guard.py.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py", "plugins/stackfoundry/scripts/stackfoundry/cli.py (imports every subcommand module at start-up)"],
+      "note": "The guard runs before every matched tool call in the main session and in every subagent, and matching hooks run in parallel. Interpreter start-up is already part of each call, and cli.py imports every subcommand module at start-up, so keep new imports in guard.py lazy (as _rendered_copy and _unreadable_warning do) and add no subprocess.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py", "plugins/stackfoundry/scripts/stackfoundry/cli.py (module imports)"],
       "sources": ["cc-hooks", "cc-hooks-guide"]
     }
   ],
   "security": [
     {
-      "note": "Command hooks run with the user's full permissions, and in -p/SDK sessions the folder counts as trusted with no dialog. Treat the hook event, guards.json and every repo file as untrusted input: validate types (guards.json may not be an object), never eval it, and launch Python with -I so a planted module in the repo is never imported.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry.sh (python -I)", "plugins/stackfoundry/scripts/stackfoundry/cli.py (sys.path.insert of the package parent only)", "plugins/stackfoundry/scripts/stackfoundry/guard.py decide"],
+      "note": "Command hooks run with the user's full permissions, and in -p or SDK sessions the folder counts as trusted with no dialog. Treat the hook event, guards.json and every repo file as untrusted input: validate types (guards.json may not be an object), never eval it, and launch Python with -I so the script folder, user site-packages and PYTHON* variables never apply.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry.sh and stackfoundry.ps1 (-I)", "plugins/stackfoundry/scripts/stackfoundry/cli.py (sys.path.insert of the package parent only)", "plugins/stackfoundry/scripts/stackfoundry/guard.py _load, _args"],
       "sources": ["cc-hooks", "py-cmdline"]
     },
     {
-      "note": "Claude reads the permissionDecisionReason of a deny, and the user reads it in the prompt for an ask. The `reason` and `regenerate` strings come from repo content, so they are a channel for injected instructions. Keep them short and prefixed (the guard already prefixes 'stackfoundry guard:'), and consider capping their length.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py decide, _decision"],
+      "note": "Claude reads the permissionDecisionReason of a deny, and the user reads it in the prompt for an ask. The `reason` and `regenerate` strings come from repo content, so they are a channel for injected instructions; keep them prefixed ('stackfoundry guard:') and consider capping their length. systemMessage is capped at 10,000 characters by Claude Code.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py answer, _guards_verdict"],
       "sources": ["cc-hooks"]
     },
     {
-      "note": "guards.json `commands` patterns are repo-supplied regexes run against every shell command. A pathological pattern can run the guard into its timeout, and the call then proceeds unguarded. Large or deeply nested JSON can also consume CPU and memory, so the docs recommend limiting the size of input you parse.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py decide (re.search(c[\"pattern\"], cmd))"],
+      "note": "guards.json `commands` patterns are repo-supplied regexes run on every shell command. A pathological pattern can run the guard into its timeout, and the call then proceeds unguarded. The json docs recommend limiting the size of untrusted input, since a crafted document can consume much CPU and memory.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py _guards_verdict (re.search(c[\"pattern\"], cmd)), _load"],
       "sources": ["py-json", "cc-hooks"]
     },
     {
-      "note": "A PreToolUse hook does not fire for @-referenced files, and a hook's own `if` filter is best-effort. The guard protects generated files against tool edits only. It is not a hard access control, so for hard denies use permission rules.",
-      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py (module docstring)"],
-      "sources": ["cc-hooks"]
+      "note": "The guard is a guardrail, not an access control: no PreToolUse hook fires for @-referenced files, a failed or timed-out hook lets the call through with onFailure continue, Codex says its tool hooks are not a complete enforcement boundary, and in some unmanaged setups a mod can approve a call a PreToolUse hook blocked. Hard denies belong in permission rules.",
+      "where": ["plugins/stackfoundry/scripts/stackfoundry/guard.py (module docstring)", "plugins/stackfoundry/hooks/hooks.json (description)"],
+      "sources": ["cc-hooks", "cc-hooks-guide", "codex-hooks"]
     }
   ],
   "upgrade": {
-    "pins": ["plugins/stackfoundry/scripts/stackfoundry.sh ok(): sys.version_info >= (3, 11)", "plugins/stackfoundry/scripts/stackfoundry/*.py: `from __future__ import annotations` and `X | None` hints"],
-    "lockStep": ["The floor in scripts/stackfoundry.sh, the 'Python 3.11+' statements in CLAUDE.md and .claude/rules/authoring.md, and the CI matrix move together.", "The guard's output shape moves with the Claude Code hooks contract (hookSpecificOutput fields, onFailure availability)."],
-    "releaseNotes": ["https://docs.python.org/3/whatsnew/3.15.html", "https://devguide.python.org/versions/", "https://code.claude.com/docs/en/hooks"],
+    "pins": ["plugins/stackfoundry/scripts/stackfoundry.sh ok(): sys.version_info >= (3, 11) (and stackfoundry.ps1 $check)", "plugins/stackfoundry/scripts/stackfoundry/*.py: `from __future__ import annotations` and `X | None` hints", ".github/workflows/ci.yml: @anthropic-ai/claude-code@2.1.319"],
+    "lockStep": ["The floor in scripts/stackfoundry.sh and stackfoundry.ps1, .githooks/pre-commit, the 'Python 3.11+' statements in .claude/CLAUDE.md and .claude/rules/authoring.md, and the CI matrix move together.", "guard.answer and guard.normalize move with each assistant's hook contract (reference/clients.md); the Claude Code branch with hookSpecificOutput, onFailure and the matcher rules."],
+    "releaseNotes": ["https://www.python.org/downloads/", "https://docs.python.org/3/whatsnew/3.15.html", "https://code.claude.com/docs/en/hooks", "https://learn.chatgpt.com/docs/hooks.md"],
     "migrationGuides": ["https://docs.python.org/3/whatsnew/3.15.html"],
     "deprecationsInUse": []
   },
   "sources": {
-    "cc-hooks": {"url": "https://code.claude.com/docs/en/hooks", "title": "Claude Code hooks reference", "version": "current (mentions v2.1.295/v2.1.296 features)", "accessed": "2026-11-09"},
-    "cc-hooks-guide": {"url": "https://code.claude.com/docs/en/hooks-guide", "title": "Automate actions with hooks (exit codes, limitations, troubleshooting)", "version": "current", "accessed": "2026-11-09"},
-    "cc-plugins-ref": {"url": "https://code.claude.com/docs/en/plugins-reference", "title": "Plugin manifest reference (hooks files, CLAUDE_PLUGIN_ROOT, quoting)", "version": "current", "accessed": "2026-11-09"},
-    "py-argparse": {"url": "https://docs.python.org/3/library/argparse.html", "title": "argparse", "version": "3.15.2", "accessed": "2026-11-09"},
-    "py-sys": {"url": "https://docs.python.org/3/library/sys.html", "title": "sys (exit, standard stream encoding)", "version": "3.15.2", "accessed": "2026-11-09"},
-    "py-json": {"url": "https://docs.python.org/3/library/json.html", "title": "json", "version": "3.15.2", "accessed": "2026-11-09"},
-    "py-cmdline": {"url": "https://docs.python.org/3/using/cmdline.html", "title": "Command line and environment (-I, -E, -X utf8)", "version": "3.15", "accessed": "2026-11-09"},
-    "py-whatsnew-315": {"url": "https://docs.python.org/3/whatsnew/3.15.html", "title": "What's New in Python 3.15", "version": "3.15", "accessed": "2026-11-09"},
-    "py-versions": {"url": "https://devguide.python.org/versions/", "title": "Status of Python versions", "version": "3.11-3.16", "accessed": "2026-11-09"},
-    "py-subprocess": {"url": "https://docs.python.org/3/library/subprocess.html", "title": "subprocess (executable resolution, security considerations)", "version": "3.15.2", "accessed": "2026-11-09"},
-    "py-os": {"url": "https://docs.python.org/3/library/os.html#os.replace", "title": "os.replace", "version": "3.15", "accessed": "2026-11-09"},
-    "py-security": {"url": "https://www.python.org/dev/security/", "title": "Python security (advisory channels)", "version": "n/a", "accessed": "2026-11-09"}
+    "cc-hooks": {"url": "https://code.claude.com/docs/en/hooks", "title": "Claude Code hooks reference (exit codes, decision control, onFailure, exec form, hooks in subagents, Monitor matching)", "version": "current (features up to v2.1.335)", "accessed": "2026-12-04"},
+    "cc-hooks-guide": {"url": "https://code.claude.com/docs/en/hooks-guide", "title": "Automate actions with hooks (limitations, hooks and permission modes, troubleshooting)", "version": "current", "accessed": "2026-12-04"},
+    "cc-plugins-ref": {"url": "https://code.claude.com/docs/en/plugins-reference", "title": "Plugin manifest reference (hooks files, path variables, quoting)", "version": "current", "accessed": "2026-12-04"},
+    "cc-tools-ref": {"url": "https://code.claude.com/docs/en/tools-reference", "title": "Claude Code tools reference (built-in tool names)", "version": "current", "accessed": "2026-12-04"},
+    "cc-code-mode": {"url": "https://code.claude.com/docs/en/code-mode", "title": "Run tool calls from code with Code Mode (hooks on calls from code)", "version": "v2.1.323+ (experimental)", "accessed": "2026-12-04"},
+    "codex-hooks": {"url": "https://learn.chatgpt.com/docs/hooks.md", "title": "Codex hooks (PreToolUse input, supported decisions, trust), redirected from developers.openai.com/codex/hooks.md", "version": "current release", "accessed": "2026-12-04"},
+    "py-argparse": {"url": "https://docs.python.org/3/library/argparse.html", "title": "argparse (allow_abbrev, exit_on_error, add_subparsers)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-sys": {"url": "https://docs.python.org/3/library/sys.html", "title": "sys (exit status convention, standard stream encoding on Windows)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-json": {"url": "https://docs.python.org/3/library/json.html", "title": "json (BOM, JSONDecodeError, untrusted input)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-cmdline": {"url": "https://docs.python.org/3/using/cmdline.html", "title": "Command line and environment (-I, -E, -P, -s, -X utf8)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-subprocess": {"url": "https://docs.python.org/3/library/subprocess.html", "title": "subprocess (Windows executable lookup, batch files, timeout, text mode)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-os": {"url": "https://docs.python.org/3/library/os.html", "title": "os (os.replace, Python UTF-8 Mode default in 3.15)", "version": "3.15.2", "accessed": "2026-12-04"},
+    "py-downloads": {"url": "https://www.python.org/downloads/", "title": "Python downloads (latest releases, maintenance status)", "version": "3.15.2 / 3.11.18", "accessed": "2026-12-04"}
   },
   "notReached": [
-    "Python security advisories: python.org/dev/security names the channels (security-announce list, github.com/psf/advisory-database), but this run did not search the advisory database for entries affecting argparse/json/subprocess/os on 3.11-3.15.",
-    "What's New in 3.15: the Removed/Deprecated sections were truncated in the fetch; no deprecation in argparse/json/sys/subprocess/tempfile/os.path was visible, but 3.12-3.14 What's New pages were not read separately (argparse version notes come from the argparse page itself). deprecationsInUse is empty on that partial evidence.",
-    "Claude Code hooks reference: the tool_input shapes of MultiEdit and NotebookEdit (notebook_path) were not in the fetched sections, so the guard's EDIT_TOOLS names are not confirmed against the current tool list."
+    "Python security advisories: only aggregator search results were seen (no CPython advisory for argparse, json, subprocess or os on 3.11-3.15; a tempfile.TemporaryDirectory cleanup CVE concerns the tests, not this CLI). The security-announce list and github.com/psf/advisory-database were not read directly.",
+    "What's New in 3.15 was not re-read this run; the UTF-8 default is cited from the os docs' 'Changed in version 3.15' note. deprecationsInUse stays empty on that partial evidence.",
+    "argparse: the 'Exiting methods' section past character 100000 was not read, so whether exit_on_error=False still exits on some errors is unconfirmed; the repo catches SystemExit instead, which does not depend on it.",
+    "Claude Code tools reference lists NotebookEdit but not MultiEdit, and neither page states NotebookEdit's input keys, so the matcher's MultiEdit entry and normalize()'s notebook_path key are not confirmed against the current tool list.",
+    "The hook contracts of Copilot, Cursor, Gemini CLI and Antigravity were not re-researched for this pack; their shapes in guard.answer and guard.normalize rest on reference/clients.md and its own sources.",
+    "CLAUDE_PROJECT_DIR behaviour inside worktrees was not found on the pages read, so the earlier claim that it stays at the original root was dropped."
   ],
   "questions": [
-    "guard.decide() passes the guards.json `decision` value through without a deny|ask whitelist, so a repo-supplied `\"allow\"` would auto-approve matching shell commands. check_file() rejects it only under --check. Should decide() enforce the whitelist (recommended), or is --check at init time considered enough?",
-    "An argparse usage error on `guard` (for example an extra argument added to hooks.json) exits 2, which Claude Code treats as deny for every matched call. Should the guard parser override ArgumentParser.exit/error (or parse with exit_on_error=False) to fail open, or is the fixed hooks.json command enough protection?",
-    "Are MultiEdit and NotebookEdit still Claude Code tool names? Their input shapes were not on the hooks reference pages read. If a tool was renamed, the matcher and EDIT_TOOLS miss it silently."
+    "cli.main maps OSError and ValueError to exit 2 for every command, guard included, and guard.main prints its answer after its try block. A failed write to stdout would then exit 2 and block the call. Should cli.main return 0 for guard on that branch too (as it already does for an internal error), or move the print inside guard.main's try?",
+    "The Claude Code hooks reference now recommends exec form (`command` plus `args`) for any hook that uses a path placeholder. hooks.json keeps shell form through `sh` with the placeholder quoted, which still works and lets Git Bash supply `sh` on Windows. Keep shell form, or move to exec form and accept that `sh` must then be a real executable on PATH?",
+    "roles.py says the main session sends no agent_type, but Claude Code also sends it for a session started with --agent. Should a --agent session running a stackfoundry role be judged by that role's rules (current behaviour), and should the docstring say so?",
+    "Claude Code's hooks.json calls `guard` without --client and relies on detect(), while the Codex file passes --client codex. Should hooks.json pass --client claude-code so a future event field cannot make detect() pick another assistant's answer shape?",
+    "MultiEdit is in the hooks.json matcher and normalize(), but the current tools reference does not list it. Keep it as a harmless extra name, or drop it?"
   ]
 }
