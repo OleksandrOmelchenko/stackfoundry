@@ -7,7 +7,8 @@ Decisions:
   - a shell command matching a `commands` pattern                            -> that entry's decision (deny | ask);
   - a git or gh write (commit, push, pull, config set, gh api -f…) while `git.writes` is "ask" or "deny"
                                                                               -> ask or deny (shellwords reads it);
-  - a stackfoundry subagent changing what its role must not (Claude Code names it) -> ask (roles.py).
+  - a stackfoundry subagent changing what its role must not (Claude Code names it) -> ask (roles.py), or what the
+    project's own guards.json sets under `roles` (deny, or allow for no opinion).
 Every `.stackfoundry/guards.json` above the file being edited (or above the command's working directory), plus the
 project root's, applies at once and the strictest answer wins: a nested worktree or sample project adds its own
 rules, and an empty, partial or broken nested file cannot lift the rules above it. Paths are normalized first, so
@@ -358,7 +359,7 @@ def verdict(call: Call, project: Path) -> tuple[str, str] | None:
     found = []
     for source in (lambda: _guards_verdict(call, project),
                    lambda: roles.verdict(call.kind, call.paths, call.command, call.shell, call.base, project,
-                                         call.agent)):
+                                         call.agent, _role_policy(project) if call.agent else None)):
         try:
             v = source()
         except Exception:  # noqa: BLE001 - fail open per source, never drop the other source's verdict
@@ -366,6 +367,14 @@ def verdict(call: Call, project: Path) -> tuple[str, str] | None:
         if v:
             found.append(v)
     return max(found, key=lambda v: STRICTNESS[v[0]]) if found else None
+
+
+def _role_policy(project: Path) -> dict | None:
+    """guards.json → roles from the project's own file only: a nested file can tighten the guard but never loosen
+    it, and this setting can loosen, so no file below or above the project is read for it."""
+    data = _load(project, project)
+    roles_policy = data.get("roles") if data else None
+    return roles_policy if isinstance(roles_policy, dict) else None
 
 
 def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
@@ -559,9 +568,10 @@ def decide(event: dict, project: Path, client: str | None = None) -> str | None:
     return out
 
 
-def check_file(path: Path, nested: bool = True) -> list[str]:
+def check_file(path: Path, nested: bool = True, own: bool = True) -> list[str]:
     """Problems that would make the hook silently ignore a rule (it fails open on them). Whether a pattern can
-    backtrack for long is not checked: configure-guards tells authors not to nest repeats."""
+    backtrack for long is not checked: configure-guards tells authors not to nest repeats. `nested`: the caps apply
+    to this file; `own`: it is the project's own guards.json, the only one whose `roles` the hook reads."""
     duplicates: list[str] = []
 
     def pairs(items: list[tuple[str, object]]) -> dict:
@@ -623,6 +633,19 @@ def check_file(path: Path, nested: bool = True) -> list[str]:
         problems.append("git must be an object; the hook ignores it")
     elif git.get("writes", "allow") not in ("allow", "ask", "deny"):
         problems.append("git.writes must be allow, ask or deny")
+    if "roles" in data:
+        policy = data["roles"]
+        if not own:
+            problems.append("roles is read only from the project's own guards.json; the hook ignores it here, so a "
+                            "nested file cannot loosen the role rules")
+        elif not isinstance(policy, dict):
+            problems.append("roles must be an object; the hook ignores it and every role rule asks")
+        else:
+            for key, value in policy.items():
+                if key not in roles.POLICY_KEYS:
+                    problems.append(f"roles.{key}: unknown rule; use {', '.join(roles.POLICY_KEYS)}")
+                elif value not in roles.POLICY_VALUES:
+                    problems.append(f"roles.{key} must be ask, allow or deny; the hook treats it as ask")
     return problems
 
 
@@ -699,7 +722,7 @@ def main(args) -> int:
         problems: list[str] = []
         for rel in [own, *nested]:
             # Capped exactly where the hook caps it: the folder holding `.stackfoundry/guards.json`, judged by `_below`.
-            found = check_file(root / rel, nested=_below((root / rel).parent.parent, root))
+            found = check_file(root / rel, nested=_below((root / rel).parent.parent, root), own=rel == own)
             problems += found
             label = "guards.json" if rel == own else rel
             for p in found:

@@ -9,8 +9,10 @@ there and those roles stay bound by their instructions only.
   R2  a subagent edits a control-plane file (.stackfoundry/**, instruction files) its role does not own
   R3  a role that reads the web writes outside its own output
   R4  a subagent's command changes a control-plane file
-Every rule asks; the guard turns an ask into a deny where the assistant cannot ask. It is a guardrail against a
-steered or mistaken agent, not a security boundary: a command written to hide itself (python -c …) can pass.
+Every rule asks unless the project's own .stackfoundry/guards.json sets it otherwise under `roles` (POLICY_KEYS):
+"deny", or "allow" for no opinion. A nested guards.json is never read for this, so it cannot loosen a rule. The guard
+turns an ask into a deny where the assistant cannot ask. It is a guardrail against a steered or mistaken agent, not a
+security boundary: a command written to hide itself (python -c …) can pass.
 """
 from __future__ import annotations
 
@@ -289,45 +291,81 @@ def _program_changes(argv: list[str]) -> tuple[str, list[str], set[str]] | None:
     return None
 
 
+# The repo's choice per rule (guards.json → roles, read from the project's own file only): "ask" (the default),
+# "deny", or "allow", which means the rule has no opinion; it never pre-approves a call. R2 and R4 share a key, and
+# a device or network path the guard cannot place counts as possibly the control plane.
+POLICY_KEYS = {"readOnlyWrites": "R1", "controlPlane": "R2, R4", "webWrites": "R3"}
+POLICY_VALUES = ("ask", "allow", "deny")
+
+
+def _decision(policy: dict | None, key: str) -> str:
+    """The repo's decision for one rule. Anything but a valid value is the default ask, so a typo never loosens."""
+    value = policy.get(key) if isinstance(policy, dict) else None
+    return value if value in POLICY_VALUES else "ask"
+
+
 def verdict(kind: str, paths: list[str], command: str, shell: str, base: Path, project: Path,
-            agent: str | None) -> tuple[str, str] | None:
-    """("ask", reason) when a role rule applies, else None."""
+            agent: str | None, policy: dict | None = None) -> tuple[str, str] | None:
+    """(ask | deny, reason) when a role rule applies, else None. `policy` is guards.json → roles: each rule asks
+    unless the repo set it to deny or allow (no opinion); the strictest rule that applies wins."""
     who = resolve(agent, project)
     if who is None:
         return None
     name, role, read_only = who
+    best: tuple[str, str] | None = None
+
+    def rule(key: str, what: str, ask_tail: str) -> bool:
+        """Record one rule that applies; True once a deny settles the call."""
+        nonlocal best
+        decision = _decision(policy, key)
+        if decision == "allow":
+            return False
+        reason = (f"{what}; this repo's .stackfoundry/guards.json sets roles.{key} to deny" if decision == "deny"
+                  else f"{what}; {ask_tail}")
+        if best is None or (decision == "deny" and best[0] != "deny"):
+            best = (decision, reason)
+        return decision == "deny"
+
     if kind == "edit":
         for raw in paths:
             rel = _rel(raw, base, project)
             if rel is None:
-                if _opaque(raw):
-                    return "ask", (f"{name} is writing {raw}, a device or network path the guard cannot place inside "
-                                   "or outside the project; allow it only if you asked for that file")
+                if _opaque(raw) and rule("controlPlane", f"{name} is writing {raw}, a device or network path the "
+                                         "guard cannot place inside or outside the project",
+                                         "allow it only if you asked for that file"):
+                    return best
                 continue
-            if _control(rel) and not _owned(role, rel):
-                return "ask", (f"{name} is changing {rel}, part of the stackfoundry control plane that steers every "
-                               "later session; allow it only if you asked this agent to change it")
-            if role in WEB_ROLES and not _owned(role, rel):
-                return "ask", (f"{name} reads the web and writes only its own output; it is writing {rel}. Allow it "
-                               "only if you asked for that file")
-        return None
+            if _control(rel) and not _owned(role, rel) and rule(
+                    "controlPlane", f"{name} is changing {rel}, part of the stackfoundry control plane that steers "
+                    "every later session", "allow it only if you asked this agent to change it"):
+                return best
+            if role in WEB_ROLES and not _owned(role, rel) and rule(
+                    "webWrites", f"{name} reads the web and writes only its own output; it is writing {rel}",
+                    "allow it only if you asked for that file"):
+                return best
+        return best
     parts = shellwords.segments(command, shell)
     if parts is None:
-        return ("ask", f"{name} is read-only and this command could not be read; allow it only if it changes "
-                       "nothing") if read_only else None
+        if read_only:
+            rule("readOnlyWrites", f"{name} is read-only and this command could not be read",
+                 "allow it only if it changes nothing")
+        return best
     for argv in parts:
         changed = _changes(argv) if argv else None
         if not changed:
             continue
         what, targets, content = changed
         rels = [_rel(t, base, project) for t in targets]
-        if any(r is None and t not in content and _opaque(t) for r, t in zip(rels, targets)):
-            return "ask", (f"{name} is changing a device or network path with {what} that the guard cannot place "
-                           "inside or outside the project; allow it only if you asked for that change")
-        if any(_control(r) and not _owned(role, r) for r in rels):
-            return "ask", (f"{name} is changing the stackfoundry control plane with {what}; allow it only if you "
-                           "asked this agent to change it")
-        if read_only and any(r is not None for r in rels):
-            return "ask", (f"{name} is read-only, and this command changes files in the project ({what}); allow it "
-                           "only if you asked for that change")
-    return None
+        if any(r is None and t not in content and _opaque(t) for r, t in zip(rels, targets)) and rule(
+                "controlPlane", f"{name} is changing a device or network path with {what} that the guard cannot "
+                "place inside or outside the project", "allow it only if you asked for that change"):
+            return best
+        if any(_control(r) and not _owned(role, r) for r in rels) and rule(
+                "controlPlane", f"{name} is changing the stackfoundry control plane with {what}",
+                "allow it only if you asked this agent to change it"):
+            return best
+        if read_only and any(r is not None for r in rels) and rule(
+                "readOnlyWrites", f"{name} is read-only, and this command changes files in the project ({what})",
+                "allow it only if you asked for that change"):
+            return best
+    return best

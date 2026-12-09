@@ -39,6 +39,16 @@
         "writes": {"enum": ["allow", "ask", "deny"], "default": "allow", "description": "What happens to git and gh writes (commit, push, reset, tag, pr create…)."},
         "reason": {"type": "string"}
       }
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the guard's role rules do when a stackfoundry subagent (Claude Code's agent_type) makes the call. Read only from the project's own guards.json, never from a nested one, so a nested file cannot loosen them. Each rule asks by default; \"deny\" refuses the call; \"allow\" means the rule has no opinion: it never pre-approves a call, and the generated-file, command and git rules still apply. The main session is never judged by these rules.",
+      "properties": {
+        "readOnlyWrites": {"enum": ["ask", "allow", "deny"], "default": "ask", "description": "A read-only role (bug-hunter, fix-verifier, change-reviewer…) runs a command that changes files in the project: a redirect, sed -i, cp, rm, New-Item, a git write."},
+        "controlPlane": {"enum": ["ask", "allow", "deny"], "default": "ask", "description": "A subagent edits, or runs a command that changes, a control-plane file its role does not own (.stackfoundry/**, CLAUDE.md, AGENTS.md, GEMINI.md, .github/instructions/**, .cursor/rules/**…), or a device or network path the guard cannot place."},
+        "webWrites": {"enum": ["ask", "allow", "deny"], "default": "ask", "description": "A role that reads the web (stack-researcher, domain-researcher, web-researcher) writes outside its own output."}
+      }
     }
   }
 }

@@ -75,7 +75,8 @@ manual installs, after `/hooks` trust).
   name, such as `stackfoundry:product-analyst`; for a repo agent it is the bare name. The main session sends none
   [claude-code-hooks]; confirmed with a headless run on Claude Code 2.1.
 - **The role rules** (`guard.py`, *Roles*) use that field: the asks for read-only roles, the control-plane files and
-  the researchers' own outputs.
+  the researchers' own outputs. The project's own `guards.json` → `roles` can set each to deny, or to allow for no
+  opinion (`readOnlyWrites`, `controlPlane`, `webWrites`).
 - **Other assistants:** they don't send the field, so the rules don't apply there and those roles stay bound by
   their instructions only.
 

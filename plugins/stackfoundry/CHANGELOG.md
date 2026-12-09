@@ -6,6 +6,16 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+### Added
+
+- **A repo can set the guard's role rules.** The project's own `.stackfoundry/guards.json` takes an optional `roles`
+  object with `readOnlyWrites` (a read-only role changing project files, such as a verifier's scratch files),
+  `controlPlane` (a subagent changing a control-plane file its role does not own) and `webWrites` (a web-reading role
+  writing outside its output), each `ask` (the default, as before), `deny`, or `allow` for no opinion: it pre-approves
+  nothing, and the generated-file, command and git rules still apply. A nested guards.json is never read for it, so it
+  cannot loosen the rules; `guard --check` reports one there, and an unknown key or value (which the hook treats as
+  `ask`). `configure-guards` shows and edits it (`roles` mode) and tests it on events that carry `agent_type`.
+
 ### Changed
 
 - Fan-outs respect the 20-subagent limit: `reference/parallel-runs.md` sets it, and `bug-hunt`, `review-changes`,

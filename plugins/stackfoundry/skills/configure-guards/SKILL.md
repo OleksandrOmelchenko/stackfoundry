@@ -1,7 +1,7 @@
 ---
 name: configure-guards
 description: View and edit the guard hook's rules in .stackfoundry/guards.json — generated-file globs, denied or ask-first commands, the git write policy — tested on sample events before saving. Use for "block edits to X" or "show the guards".
-argument-hint: "[show | generated | commands | git | audit]"
+argument-hint: "[show | generated | commands | git | roles | audit]"
 ---
 
 # Configure guards
@@ -35,6 +35,11 @@ string, a commit message) is refused too, and the deny says the rule matched the
 command; never build the phrase at run time to get past the rule. Anchor a pattern to where the command starts
 (`(?:^|[;&|]\s*)git\s+tag\b`) when a looser one keeps catching prose.
 
+The guard's **role rules** (`roles.py`) ask when a stackfoundry subagent, named by Claude Code's `agent_type`,
+changes what its role must not: a read-only role changing project files, any subagent changing the control plane, a
+web-reading role writing outside its output. The project's own `guards.json` → `roles` can set each to `deny`, or
+to `allow` for no opinion; nested files cannot.
+
 Built in, not in `guards.json`: an edit of an assistant's copy of a canonical rulebook or team agent
 (`.claude/rules/<id>.md` when `.stackfoundry/rules/<id>.md` exists, `.claude/agents/<name>.md` beside
 `.stackfoundry/agents/<name>.md`, and each assistant's equivalent) is denied, with the render command to run.
@@ -45,8 +50,9 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
 ## Modes
 
 - **`show`** (default): the current rules as three tables (generated globs with their regenerate hint; commands
-  with decision, tools and reason; the git policy), then the gaps from `audit`.
-- **`generated`**, **`commands`**, **`git`**: add, change or remove rules of that kind.
+  with decision, tools and reason; the git policy and the role rules' settings, each `ask` when unset), then the
+  gaps from `audit`.
+- **`generated`**, **`commands`**, **`git`**, **`roles`**: add, change or remove rules of that kind.
 - **`audit`**: gaps only, each with a proposed rule.
 
 ## Procedure
@@ -74,6 +80,12 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
      `decision` is `deny` (never right here) or
      `ask` (the owner's call); `reason` says what to do instead; `tools` limits it to `Bash` or `PowerShell`.
    - `git.writes`: `allow`, `ask` or `deny`, with a `reason` naming the policy.
+   - `roles`: one key per role rule, each `ask` (the default), `allow` or `deny`. `readOnlyWrites`: a read-only role
+     (bug-hunter, fix-verifier, change-reviewer…) runs a command that changes project files, such as scratch files
+     written while reproducing a bug. `controlPlane`: a subagent changes a control-plane file its role does not own,
+     by an edit or a command. `webWrites`: a web-reading role writes outside its output. `allow` means the rule has no
+     opinion; it pre-approves nothing, and the other rules and the user's permission settings still apply. Only the
+     project's own file is read for `roles`; `guard --check` reports one in a nested file.
    - **Nested files:** a `guards.json` below the root (a worktree, a sample project, a fixture) only adds rules.
      The hook applies every file from the call's folder up, plus the project root's, and the strictest answer
      wins. To loosen something below the root, change the root's rule.
@@ -88,7 +100,10 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
 
    An event is `{"tool_name": "Bash", "tool_input": {"command": "kubectl apply -f deploy.yaml"}}` or
    `{"tool_name": "Edit", "tool_input": {"file_path": "web/src/api-client/models/order.ts"}}` (a relative path, so
-   it resolves against the scratch project). A trigger prints JSON whose `permissionDecision` is `deny` or `ask`;
+   it resolves against the scratch project). A `roles` case adds the calling subagent, as Claude Code sends it:
+   `{"tool_name": "Bash", "agent_type": "stackfoundry:fix-verifier", "tool_input": {"command": "echo x > scratch.txt"}}`;
+   an `allow` setting passes when it prints nothing, and the same event without `agent_type` (the main session) must
+   print the same as before. A trigger prints JSON whose `permissionDecision` is `deny` or `ask`;
    no output means allowed. A positive case that prints nothing is a broken rule: an invalid regex, a glob that
    does not match, or a file that is not valid JSON.
 5. **Confirm.** Show the diff and the test table (event → expected → got). Save only after the user agrees, and
@@ -111,8 +126,8 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
 
 - Writes only `guards.json`, plus `targets.json` → `generated` with the code writers it feeds (step 6) and the
   `.claude/settings.json` ask rules (step 7) when the user agrees, and scratch files.
-- Never loosens a guard (removes a rule, turns `deny` into `ask`, relaxes the git policy) unless the user asked
-  for that change in this turn.
+- Never loosens a guard (removes a rule, turns `deny` into `ask`, relaxes the git policy, sets a role rule to
+  `allow`) unless the user asked for that change in this turn.
 - `/stackfoundry:upgrade` treats an edited `guards.json` as the team's: it proposes merges, never overwrites.
 - No git writes.
 
