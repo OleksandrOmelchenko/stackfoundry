@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "0.7.0",
+  "pluginVersion": "0.8.0",
   "files": {
     ".claude/CLAUDE.md": {
       "template": "reference/templates/instructions-block.md",
@@ -76,15 +76,15 @@
     },
     ".claude/skills/claude-code-plugin-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "5",
-      "sha256": "3e2bf55fece8529ddfa99144e114d6983544be1955b25c55176cfb857b4eeeac",
-      "kind": "generated"
+      "templateVersion": "6",
+      "sha256": "195bb5708676eb54d3ab3e14e4073a658db24492f908b9ee71400f9714034131",
+      "kind": "merged"
     },
     ".claude/skills/python-cli-code-writer/SKILL.md": {
       "template": "reference/templates/code-writer-skill.md",
-      "templateVersion": "5",
-      "sha256": "d3cab7ff3b95366009edbcd85f3e98f37d163276c9fab83531a36c4ff8843758",
-      "kind": "generated"
+      "templateVersion": "6",
+      "sha256": "ed2a8b8435b00fbccc65d5f53cdd1495494f7fe678becebad1bdb90f113902c7",
+      "kind": "merged"
     },
     ".stackfoundry/config.json": {
       "template": "profile",
@@ -259,9 +259,9 @@
     },
     "docs/bug-reports/README.md": {
       "template": "reference/trackers/bug-reports-README.md",
-      "templateVersion": "2",
-      "sha256": "c33c1014a45b7447ca44a947b9b3babf705cf1cd6ba8cb35c4e11d90e21f054e",
-      "kind": "generated"
+      "templateVersion": "3",
+      "sha256": "57a46650eb758dfa0c43400fe1b56ff44a238642a1048b4a5cb51992c55604fd",
+      "kind": "merged"
     },
     "docs/dependency-reports/README.md": {
       "template": "reference/trackers/reports-README.md",
