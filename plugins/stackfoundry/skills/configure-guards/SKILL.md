@@ -64,7 +64,14 @@ Schema: `${CLAUDE_PLUGIN_ROOT}/reference/schemas/guards.schema.json`. Worked exa
 3. **Draft** the change in a scratch copy, not in place.
    - `generated`: a repo-relative glob and a `regenerate` hint that says what to run or change instead.
    - `commands`: a Python regex searched anywhere in the command line, so anchor with `\b` and use `(?i)` where
-     case varies; escape backslashes for JSON; avoid nested quantifiers. `decision` is `deny` (never right here) or
+     case varies; escape backslashes for JSON. **Never nest repeats or repeat overlapping alternatives** (`(a+)+`,
+     `(\w+\s?)*`, `(a|aa)*`): Python's `re` cannot be interrupted, so such a pattern can run the hook past its
+     timeout, and the call then goes through unguarded. `guard --check` does not detect it, so read each pattern for
+     it, and use a possessive quantifier (`a++`) or an atomic group (`(?>…)`) where a repeat must repeat. The
+     outermost guards.json is matched first and its deny returns at once, so a slow pattern in a deeper file can
+     cost only the deeper files' rules and the asks: the outer files' asks and the role rules' asks (on an assistant
+     that cannot ask, those would have been denies).
+     `decision` is `deny` (never right here) or
      `ask` (the owner's call); `reason` says what to do instead; `tools` limits it to `Bash` or `PowerShell`.
    - `git.writes`: `allow`, `ask` or `deny`, with a `reason` naming the policy.
    - **Nested files:** a `guards.json` below the root (a worktree, a sample project, a fixture) only adds rules.

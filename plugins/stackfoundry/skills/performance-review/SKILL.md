@@ -41,11 +41,12 @@ desktop app for UI-thread work and startup. The target's packs say which applies
 2. **Read prior reports first.** The latest `<docsRoot>/performance-reports/*-<target>-performance-review.md`
    (`stackfoundry config docsRoot`, default `docs`). Hand the reviewer its findings: don't re-report what was
    addressed; flag what the code now contradicts.
-3. **Dispatch** `stackfoundry:performance-reviewer` (or `materialized.performance-reviewer`), one per target, all
-   in one message for `all`. Brief: `target`, `scope`, `mode: sweep | area | diff`, `prior:` the earlier findings,
+3. **Dispatch** `stackfoundry:performance-reviewer` (or `materialized.performance-reviewer`), one per target (per
+   layer when thorough), at most 20 per message, the next batch sent as earlier ones return
+   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Brief: `target`, `scope`, `mode: sweep | area | diff`, `prior:` the earlier findings,
    `concurrency: read-only, do not build`. Never the author's intent. It returns Pass 1 and its questions for the
    web pass.
-4. **Web pass.** Dispatch one `stackfoundry:web-researcher` per target, all in one message. Brief:
+4. **Web pass.** Dispatch one `stackfoundry:web-researcher` per target, at most 20 per message as in step 3. Brief:
    - `questions:` the reviewer's questions;
    - `context:` the pinned versions (the packs' Upgrades sections) and the findings the questions serve;
    - `sources:` the framework's docs and release notes first; for the web platform, the browser vendors' and
@@ -79,8 +80,9 @@ desktop app for UI-thread work and startup. The target's packs say which applies
 
 ## Tooling
 
-- `Agent` with `subagent_type: "stackfoundry:performance-reviewer"`, one per target (or per layer when thorough) in
-  a single message; then `"stackfoundry:web-researcher"` for the web pass, one per target in a single message.
+- `Agent` with `subagent_type: "stackfoundry:performance-reviewer"`, one per target (or per layer when thorough);
+  then `"stackfoundry:web-researcher"` for the web pass, one per target; each in batches of at most 20 per message
+  (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Glob` for the profile, rulebooks and prior reports; `Bash` for `stackfoundry change-targets` and `date`.
 - `Write` the report from the reviewer's output; `Edit` the index (template
   `${CLAUDE_PLUGIN_ROOT}/reference/trackers/reports-README.md`).

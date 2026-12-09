@@ -34,7 +34,8 @@ No argument → the uncommitted tree plus untracked files. `diff [--base <ref>]`
 1. **Load.** No `targets.json` → "run `/stackfoundry:init`", stop.
 2. **Map.** `stackfoundry change-targets` (`--base <ref>`, or `--files` with `git diff --name-only <sha>^ <sha>`
    or the given paths) → touched targets, specialists, generated files (never reviewed: regenerate instead).
-3. **Dispatch only the reviewers whose surface the diff touches**, all in one message; an agent handed files it has
+3. **Dispatch only the reviewers whose surface the diff touches**, at most 20 per message
+   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`); an agent handed files it has
    nothing to say about produces noise:
 
    | Reviewer | When |
@@ -74,6 +75,6 @@ deliberately left.
 - `Bash`: `git diff`/`git show`, `stackfoundry change-targets`, each target's gate commands.
 - `Agent` with `subagent_type: "stackfoundry:code-semantics-reviewer"`,
   `"stackfoundry:markup-semantics-reviewer"` and `"stackfoundry:ui-craft-reviewer"` (plus repo specialists by
-  name), all in one message.
+  name), in batches of at most 20 per message.
 - `Grep`/`Read` to confirm every "already exists" claim; `Edit` only when asked to apply.
 - `AskUserQuestion` before stopping a service.

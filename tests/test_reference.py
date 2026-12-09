@@ -29,9 +29,9 @@ class ReferenceTests(unittest.TestCase):
 
     def test_every_template_declares_its_version_and_output(self):
         for folder in ("templates", "rulebooks", "trackers"):
-            for path in (REF / folder).glob("*.md"):
-                if path.name == "README.md":
-                    continue
+            paths = sorted(p for p in (REF / folder).glob("*.md") if p.name != "README.md")
+            self.assertTrue(paths, f"reference/{folder} holds no template: renamed or moved?")
+            for path in paths:
                 with self.subTest(path=f"{folder}/{path.name}"):
                     fields, _, errors = split(path.read_text(encoding="utf-8"))
                     self.assertEqual(errors, [])

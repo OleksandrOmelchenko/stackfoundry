@@ -1,7 +1,7 @@
 ---
 name: bug-hunt
 description: Multi-agent bug hunt over one target — one hunter per bug category, every 🔴/🟡 finding refuted before it counts — saved as a tracked bug report. Use for "find bugs in X", a deep sweep, or a pre-commit diff hunt.
-argument-hint: "[<target>] [diff [--base <ref> | --files <a,b,…>] | <area path>] [--into <report>]"
+argument-hint: "[<target>] [diff [--base <ref> | --files <a,b,…>] | <area path>] [--into <report>] [gate: <result>]"
 ---
 
 # Bug hunt
@@ -32,6 +32,9 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
   `diff --files <a,b,…>` takes the changed files from that list instead of git (fix-loop passes the files one round
   of fixes changed).
 - **`--into <report>`**: merge into that report instead of starting a dated one (quality-sweep uses it).
+- **`gate:`** (from a calling skill such as fix-loop or quality-sweep): the target's `gate.lint` and `gate.build`
+  results the caller already ran on this same tree, each command with its result. Step 4 then uses them instead
+  of building.
 - **Effort**: the user's words win ("quick look", "thorough audit"); otherwise the repo's `defaultEffort`
   setting (`stackfoundry config defaultEffort`). quick → diff or area scope, one refutation vote · standard → the
   requested scope, one vote · thorough → deep sweep, three votes on every 🔴/🟡.
@@ -54,15 +57,17 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
 4. **Gate once, centrally.** Run the target's `gate.lint` and `gate.build` (quick: lint only). Meet the target
    profile's gate preconditions first; ask before stopping anything you did not start. Lint output is ground truth
    for mechanical rules. The hunt is read-only on code: never a command that changes tracked files
-   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`).
-5. **Fan out.** One `bug-hunter` per category, **all in one message**. Brief per the authoring contract:
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). **Given `gate:`**, run neither: use the caller's
+   result. Either way nothing builds from step 5's dispatch until the last hunter and refutation vote has returned.
+5. **Fan out.** One `bug-hunter` per category, **at most 20 per message**, the next batch sent as earlier ones
+   return (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Brief per the authoring contract:
    `target`, `scope`, `category` (exactly one), `mode`, `prior:` the reconciled findings of that category,
    `gate:` the step-4 result, `concurrency: read-only, do not build`. Never the author's intent. A target with
    `materialized.bug-hunter` gets that repo agent instead.
 6. **Refute.** For each 🔴/🟡, a fresh `bug-hunter` with the same target and category, `scope: files:` the
    finding's file, `prior:` the finding quoted, told to try to refute it (line still there, failure real with
    concrete input, not a documented exception) and answer HOLDS or REFUTED with evidence. Thorough: three such
-   votes in one message, and the finding survives on two. Quick may refute by reading the code yourself. Drop what
+   votes per finding, batched as in step 5, and the finding survives on two. Quick may refute by reading the code yourself. Drop what
    does not survive; downgrade what could not be settled to 🟡 with the reason.
 7. **Persist.** Merge across categories and against the prior report: dedupe (independent agreement is signal,
    say so), keep a re-found finding's id, give new ones the next id never used in the target's reports. Write
@@ -86,10 +91,10 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
 
 ## Tooling
 
-- `Bash`: `stackfoundry change-targets`, the target's lint and build, `stackfoundry tracker check`, `stackfoundry
-  today`.
-- `Agent` with `subagent_type: "stackfoundry:bug-hunter"`: one per category in a single message, then the
-  refutation votes in a single message.
+- `Bash`: `stackfoundry change-targets`, the target's lint and build (none when given `gate:`), `stackfoundry
+  tracker check`, `stackfoundry today`.
+- `Agent` with `subagent_type: "stackfoundry:bug-hunter"`: one per category, then the refutation votes, each in
+  batches of at most 20 per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Grep`/`Glob` for the profile, rulebooks, prior reports and quick refutations.
 - `Write` the report from `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report.md`; `Edit` the index (template
   `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-reports-README.md`).

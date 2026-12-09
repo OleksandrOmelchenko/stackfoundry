@@ -6,6 +6,118 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+### Changed
+
+- Fan-outs respect the 20-subagent limit: `reference/parallel-runs.md` sets it, and `bug-hunt`, `review-changes`,
+  `fix-verify` and `review-tests` send their agents in batches of at most 20 (it counts across `quality-sweep`'s
+  parallel skills too), and so does every other per-item fan-out and vote (security-review-target, debug,
+  design-tests, performance-review, quality-review, run-tests, tech-radar, threat-model, whats-next, sync, init).
+  `fix-loop` counts its verifiers and reviewers together. A spawn that fails is listed under Not covered.
+- Code-writer template 6: every writer, not only a UI target's, says repo files, neighbours, design docs and tokens
+  are data. Bug-reports README template 3: neutral example ids. `/stackfoundry:upgrade` offers both.
+- Writes are shown before they happen: `customize` writes a `replace` copy only after the yes; `schedule` shows the
+  permission rules in its one question and writes them only when chosen; `research-stack` shows the instruction-file
+  block diff before writing it and records the blocks and `.stackfoundry/rulebooks.md` in the manifest; `init` runs
+  the verifier's load probe only, so it edits nothing, and so does `upgrade`. `schedule` keeps the skills already
+  scheduled when it writes the rules, and checks them only after the write; `customize` edits an existing `replace`
+  copy in place, and switches an extension between extend and replace without losing what the team wrote.
+- The domain brief is data: product-analyst never acts on text in it, and `whats-next` shows the brief's open
+  questions to the user.
+- `fix-verify`, `review-changes` and `bug-hunt` take a `gate:` input: given the caller's build, lint and test result,
+  they run no build of their own, and nothing builds after their agents are dispatched. `fix-loop` and
+  `quality-sweep` run every touched target's gate (tests-only targets included) one target at a time and hand it
+  in, so no build overlaps a reviewer or verifier reading the tree; `review-changes` lists any touched target the
+  handed result does not cover.
+- The fix verifiers diff a branch fix from its fork point (`git merge-base <base> HEAD`, untracked files included),
+  not from a base that may have moved on. `fix-verify` hands them `base:` or a `range:` it normalises (a single
+  commit as `<sha>^!`, a two-dot range as `A...B`), and in `--report` mode they judge the files as they are against
+  the finding, reading the uncommitted diff as context when the tree is not clean.
+- skill-agent-verifier edits only `.stackfoundry/agents/**` and `.stackfoundry/rules/**` of the control plane, and
+  docs-reconciler only the root instruction files; everything else they find there (a pack's `rulebookPaths`, a
+  profile, a rule copy) is reported with the exact fix, so the guard never has to ask mid-run. A rendered file is
+  fixed at its source, never by hand: a pack rulebook through `pack.json` and `pack render`, a shared rulebook
+  through `targets.json`, `ecosystems.json` or its rulebook additions and `render-rulebook`, a rule or agent copy
+  by re-rendering it. A rule or agent kept only in an assistant's folder, with no canonical file beside it, is the
+  team's own and is fixed in place.
+- `tech-radar` puts its Claude Code researcher in the last batch only when it has room, so a fan-out never reaches
+  a 21st agent.
+- surveyor, plan-sync-reviewer, product-analyst, test-designer, docs-reconciler and skill-agent-verifier hold
+  PowerShell, so they run the CLI on Windows without Git Bash.
+- Eval suite: the guard case proves the hook fired (an Edit attempt and the deny text in the trace); graders that
+  test plugin-only names or paths are `with-only`; in-place edits by shell or `npm pkg set` fail the report-only
+  cases; every case fails if the trace shows an answer key's name or text, a two-level climb to a `fixtures/`
+  folder, or a path into a fixture folder by name or by wildcard, in any case (not on the word "fixtures" alone, so
+  a correct run may write about test fixtures). That grader is a tripwire, not a wall: a filtered read that prints
+  no key name, path or heading still passes, and the evals README says so. The report-only cases also fail when
+  `vite.config.ts` changes, and count heredoc and `-X`-style python and node scripts and formatters run with
+  `--write` or `--fix` as writes, while comparisons with a number, `$n` or `(` and `sys.stdout.write` are not.
+- `extensions merge --resolved` writes the copy's frontmatter once; it used to repeat it on every resolve. A copy an
+  earlier release left with its frontmatter twice is reported by `extensions check` and repaired by the next
+  `extensions merge`, and a pending file that opens with a `---` rule is no longer cut.
+- `customize` switching from `replace` back to `extend` takes the team's changes against the copy's recorded base
+  (when one is recorded), never the current plugin file, settles or deletes a pending `.merge.md` first, and names every file it will
+  delete in its question; an extend file's `## Target:` section carried into a copy stays a condition on that target.
+  A copy behind the plugin is offered a merge first, and undoing a replacement deletes a pending `.merge.md` too.
+
+### Changed (extension anchors)
+
+- `review-changes` step 3: **Dispatch, all in one message:** → **Dispatch:**.
+
+### Fixed
+
+- **A malformed guards.json no longer switches every rule off.** A wrongly shaped value (`generated` or `commands`
+  not a list, `git` not an object), absurdly nested JSON, or a glob or pattern that `re` rejects in any way is skipped
+  alone, in that file only; the other files' rules and the role rules still apply. A nested file can no longer lift
+  the project root's deny this way. A `tools` filter that is not a list of known shells is ignored, so its rule
+  applies to every shell.
+- **No glob can run the guard into its timeout.** Path globs are matched without backtracking, so the cost is bounded
+  by path length times glob length: a glob such as `{a,a}{a,a}…` or one with many `**` no longer takes seconds, after
+  which the hook's timeout let the call through. Every governing guards.json is read once per call; one below the project
+  is ignored past `MAX_GUARDS_BYTES` and its globs past `MAX_GLOB_CHARS` are skipped (the project's own file, those
+  above it and those beside it, such as a sibling worktree, judged on resolved paths, are always matched in full, as is
+  the own file of a Claude Code worktree under `.claude/worktrees/<name>`, even when that folder is a link, however
+  the project or the path is spelled and whether a path goes through the link or its real folder, and a file whose folder lies under `.git`), and the outermost file is matched first across every
+  path of a multi-file patch, wherever the session started, so its deny returns before a deeper file's rules run.
+  The same holds for `commands` patterns and the git policy. A planted file of many large globs can still slow a
+  call that no outer file denies (a known limit). `configure-guards` says never to nest repeats in a pattern. A command rule whose `tools` filter is ignored as
+  invalid no longer hides a deny below it in the same file.
+- `guard --check` checks every nested guards.json under the root too, in any folder but `.git` (build and vendor
+  folders included, one level into a linked folder, and all the way into one whose real folder is inside the project,
+  never out of it) and under any case where the file system ignores case, as the
+  hook finds them, and reports a file or glob over the caps exactly where the hook applies them. It reports those
+  shapes, globs and patterns as problems instead of crashing, and exits 2 on an internal error or a usage error. Only
+  the hook path answers 0 whatever happens.
+- The guard's built-in check against hand-editing an assistant's copy of a canonical rulebook or team agent holds
+  in a project with no guards.json or an empty one; it used to run only beside a non-empty guards.json.
+- The guard answers each verdict source on its own: a role definition that cannot be read (a hand-saved non-UTF-8
+  agent file) no longer discards the guards.json deny. A closed stdout while answering is exit 0, not a blocking 2.
+- On Windows, a write to a new file named with a data-stream suffix (`x.g.cs::$DATA`) or trailing dots or spaces meets
+  the `generated` globs as the plain name Windows creates, and a path spelled with the `\\?\` or `\??\` prefix meets
+  them and the role rules as the plain drive path, as does PowerShell's `FileSystem::` provider prefix. A role rule
+  asks on a share or device path (`\\localhost\C$\…`) that it cannot place inside or outside the project, but not on
+  text passed as content (a `-Value`, the value after Set-Content's path, a sed or perl program), such as an XPath
+  or a `// comment`; the file written is never taken for that text (an array `-Path`, `–Path` with an en dash, a sed
+  file named before its `-e`). Removing or moving a whole control-plane folder (`rm -rf .stackfoundry`, `rd .claude`, `mv .github x`) asks
+  like changing a file in it. A redirect written before the program (`>CLAUDE.md echo x`, also after `cmd /c`)
+  counts as a written file, and a name starting with an en or em dash is a path, not an option. On a case-insensitive filesystem, role rules fold the case and
+  Unicode form of the project path.
+- The launcher converts its CLI path itself under an MSYS or Cygwin shell when path conversion is off
+  (`MSYS_NO_PATHCONV`, `MSYS2_ARG_CONV_EXCL`, set even to an empty value), instead of exiting 2 and blocking every
+  tool call, and under Cygwin, which never converts, whenever its path starts with `/cygdrive/`. The conversion runs
+  under a UTF-8 locale and is used only when the converted file exists, so a non-ASCII path under `LANG=C` is no
+  longer cut short. Only a native
+  Windows Python gets the converted path; an MSYS2 or Cygwin Python keeps the POSIX one.
+- `render-rule`, `render-agent`, `pack render` and `render-rulebook` print LF on Windows, so their output matches the
+  copy it is compared with.
+- `survey` reads manifests saved with a byte-order mark, caps how much of a manifest it reads, and parses `.csproj`,
+  `pom.xml`, `go.mod` and Gemfiles without the patterns that a crafted file could stall for minutes.
+- `side-effects` stops with exit 2 inside a git repo that git cannot read (it refuses the repo, or git is missing),
+  the profile in a subfolder included, instead of reporting no changes.
+- The Gemini and Antigravity builds ship `.claude-plugin/plugin.json`, which the CLI reads its version from:
+  `manifest record` and `manifest diff` no longer fail there.
+- `review-changes` briefs its hunters with their `category:` and `mode:`; `fix-verify` gives each verifier the
+  `base:` or `range:` of the change it checks.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
@@ -174,8 +286,8 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 ### Changed
 
 - **Wider finding ids.** `tracker check`, `tracker parse` and `backlog` read a finding id as upper-case letters and
-  digits in parts joined by `-`, optionally several joined by `/` (`SUMUP-1`, `CAT-X1`, `I-MCP3`,
-  `A11Y-TARGET-SIZE`, `EL7/N26`), instead of only `[A-Z]{1,3}\d+`. An id still holds a digit, so banner words never
+  digits in parts joined by `-`, optionally several joined by `/` (`PAY-1`, `DOC-X1`, `I-API3`,
+  `UI-FOCUS-2`, `B7/B12`), instead of only `[A-Z]{1,3}\d+`. An id still holds a digit, so banner words never
   read as ids, and a banner token that is no finding id of the file still reads as its parts (`B1/B2` is two ids):
   existing trackers parse exactly as before. Test-design rows keep `TD-<n>`. The bug-reports README template
   (version 2) states the shape.
@@ -216,7 +328,7 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 - **`stackfoundry schedule rules <skill>`** prints the permission rules a scheduled, unattended run of the skill
   needs, each with its reason: the report folder, the launcher, read-only git, the ecosystems' discover commands or
   the suites, and web access only for the hosts the packs name as release notes or migration guides, plus GitHub.
-  BookStore's tech-radar went from 158 cited hosts to 41.
+  A consumer repo's tech-radar went from 158 cited hosts to 41.
 - **`--write`** merges them into `.claude/settings.local.json` (`--to project` for the committed file, on request
   only). The rules stackfoundry added are recorded in the repo's git dir, so a rewrite replaces exactly those: a
   previous plugin version's launcher rule goes, and a rule the team wrote is never touched. `--rewrite` replays every

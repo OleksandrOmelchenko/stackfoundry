@@ -43,7 +43,8 @@ run). Ask only for what is missing and needed: the exact command, or when it las
    user's command. Meet the target profile's gate preconditions; ask before stopping anything you did not start.
    Keep the exact command and the trimmed output. No reproduction → say so; a test that fails only sometimes goes to
    `/stackfoundry:fix-tests <target> --flaky <test>`, an environment difference is reported as such.
-5. **Dispatch** `stackfoundry:debugger`, one per suspected target in one message. Brief: `target`, `scope: files:`
+5. **Dispatch** `stackfoundry:debugger`, one per suspected target, at most 20 per message
+   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Brief: `target`, `scope: files:`
    the frames and suspected files, `prior:` the symptom verbatim, the reproduction command and output, the matching
    findings and recent commits, `concurrency:` read-only unless it is the only agent running (then it may run the
    reproduction command). It returns ranked hypotheses with evidence, the root cause it can prove, a bisect plan,
@@ -72,7 +73,8 @@ run). Ask only for what is missing and needed: the exact command, or when it las
 
 - `Bash`: `stackfoundry change-targets`, `stackfoundry backlog`, the reproduction and gate commands, `git log`/
   `git show`/`git diff`, `git bisect` (with the user's yes), `stackfoundry tracker check`.
-- `Agent` with `subagent_type: "stackfoundry:debugger"`, one per suspected target in a single message; a target with
+- `Agent` with `subagent_type: "stackfoundry:debugger"`, one per suspected target in batches of at most 20 per
+  message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`); a target with
   `materialized.debugger` in `targets.json` gets that repo agent instead (`subagent_type` is its bare name).
 - `Read`/`Grep` for profiles and code; `Edit` for the approved fix; `Write`/`Edit` for the bug report and index.
 - `Skill` → `stackfoundry:design-tests`, `stackfoundry:write-tests`, `stackfoundry:fix-verify`,

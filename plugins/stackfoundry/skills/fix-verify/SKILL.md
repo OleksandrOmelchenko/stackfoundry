@@ -1,7 +1,7 @@
 ---
 name: fix-verify
 description: Adversarially verify landed bug fixes, one verdict per fix (does it resolve its bug without regression?), and flip the bug report's markers. Use after fixing, for "did my fix hold", or to audit a report's ✅ items.
-argument-hint: "[<target>] [diff [--base <ref>] | commit <range> | --report <bug report>]"
+argument-hint: "[<target>] [diff [--base <ref>] | commit <range> | --report <bug report>] [gate: <result>]"
 ---
 
 # Fix verify
@@ -30,6 +30,8 @@ live tracker by flipping the markers from the verdicts. Read-only on code. Repor
   mode's change set; every touched code target is verified.
 - **Mode**: **diff** (default: the uncommitted tree, or `--base <ref>`) · **commit `<range>`** (that range) ·
   **`--report <path>`** (every ✅ and ⚠️ item of that bug report, checked against the code).
+- **`gate:`** (from a calling skill such as fix-loop): the build, lint and test results the caller already ran on
+  this same tree, each command with its result. Step 3 then uses them instead of building.
 - **Effort**: the user's words win; otherwise the repo's `defaultEffort`
   (`stackfoundry config defaultEffort`). quick → one vote · standard → a second skeptical vote on fixes touching the
   target's `stakes` · thorough → three votes on those.
@@ -44,8 +46,11 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
 
 1. **Load.** No `targets.json` → "run `/stackfoundry:init`", stop. Read each target's entry (`roles` excludes
    `fix-verifier` → say so), profile and pack rulebooks.
-2. **Enumerate the fixes.** Diff → `stackfoundry change-targets [--base <ref>] --json`; commit → `git diff
-   --name-only <range>` passed as `--files`. Cluster the hunks into distinct fixes and pair each with its **claim**:
+2. **Enumerate the fixes.** Commit mode normalises the range first, and every later use takes the normalised form:
+   a single commit `<sha>` becomes `<sha>^!` (that commit diffed on its own, even mid-branch); a two-dot `A..B`
+   becomes the three-dot `A...B` (B against its merge base with A, so commits A gained since never show as
+   reverted); `<sha>^!` and `A...B` stay as given. Diff → `stackfoundry change-targets [--base <ref>] --json`;
+   commit → `git diff --name-only <normalised range>` passed as `--files`. Cluster the hunks into distinct fixes and pair each with its **claim**:
    the bug-report finding it resolves (match by area and failure), the commit message, or the change itself.
    `--report` → each ✅/⚠️ finding and the files it names. No change in the target → say so, stop.
 3. **Gate once, centrally, before fan-out.** The target's `gate.build` and `gate.lint`, then the tests the change
@@ -53,15 +58,29 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
    profile's gate preconditions; ask before stopping anything you did not start. The verification is read-only on
    code: never a command that changes tracked files
    (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). A fix in a red
-   build cannot be CONFIRMED.
-4. **Fan out.** One verifier per fix, **all in one message**: `stackfoundry:web-fix-verifier` when the target has
+   build cannot be CONFIRMED. **Given `gate:`**, this step runs no build and no lint: the caller's result stands,
+   and only the tests it did not run are run here, before fan-out, against the existing build. Either way nothing
+   builds from step 4's dispatch until the last verifier and second vote has returned.
+4. **Fan out.** One verifier per fix, **at most 20 per message**, the next batch sent as earlier ones return
+   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`): `stackfoundry:web-fix-verifier` when the target has
    `webUi: true` (pass the running app's URL in `session:`; if the app is not running, ask the user to start it or
    accept UNVERIFIABLE for the live part), else `stackfoundry:fix-verifier`; `materialized.fix-verifier` replaces
-   either. Brief: `target`, `scope: files:` the fix's files, `mode: diff | report`, `prior:` the claim and its
-   finding quoted, `gate:` the step-3 result, `concurrency: run tests --no-build only`. Never your opinion of the
-   fix.
+   either. Brief: `target`, `scope: files:` the fix's files, `mode: diff | report`, and the change to judge:
+   - `base:` the ref (diff mode with `--base`): the verifier diffs against `git merge-base <ref> HEAD`, the fork
+     point, never the ref itself, which may have moved on since, plus untracked files
+     (`git ls-files --others --exclude-standard`);
+   - `range:` the commits (commit mode), in step 2's normalised form (`<sha>^!` or `A...B`), which the verifier
+     diffs as given;
+   - neither in diff mode without `--base`: the uncommitted tree, `git diff HEAD` plus untracked files;
+   - `--report` mode: no diff at all, the scope files as they are now, judged against the finding. When the tree is
+     not clean, add `context: uncommitted`: the verifier also reads `git diff HEAD` plus untracked files, to see
+     what the fix changed beyond the finding's files (a shared helper, a caller).
+
+   Then `prior:` the claim and its finding quoted, `gate:` the step-3 result, `concurrency: run tests --no-build
+   only`. Never your opinion of the fix.
 5. **Second votes.** Fixes on the target's `stakes` (money, auth, pii, data-integrity, legal) get the extra
-   skeptical votes the effort sets, each a fresh verifier told to break the fix; the worst verdict that holds wins.
+   skeptical votes the effort sets, each a fresh verifier told to break the fix, batched the same way; the worst
+   verdict that holds wins.
 6. **Report** one list ranked worst-first (REGRESSION / NEW-BUG → INCOMPLETE → NO-TEST → UNVERIFIABLE →
    CONFIRMED), each with `file:line`, the claim and the scenario, then "what to fix before commit".
 7. **Align the bug report.** For every fix mapped to a finding (always in `--report` mode): CONFIRMED → ✅ FIXED ·
@@ -82,10 +101,11 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
 
 ## Tooling
 
-- `Bash`: `stackfoundry change-targets`, `stackfoundry select-tests`, `git diff`/`git log`/`git show`, the gate
-  commands, `stackfoundry tracker check`.
-- `Agent` with `subagent_type: "stackfoundry:fix-verifier"` or `"stackfoundry:web-fix-verifier"`, one per fix in
-  a single message; second votes in a further single message.
+- `Bash`: `stackfoundry change-targets`, `stackfoundry select-tests`, `git diff`/`git log`/`git show`/`git status`, the gate
+  commands (only the tests the caller's `gate:` did not run, when given), `stackfoundry tracker check`.
+- `Agent` with `subagent_type: "stackfoundry:fix-verifier"` or `"stackfoundry:web-fix-verifier"`, one per fix,
+  then the second votes, each in batches of at most 20 per message
+  (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Grep` for claims and reports; `Edit` for markers, the banner and the index row.
 - `Skill` → `stackfoundry:design-tests`, `stackfoundry:write-tests`, `stackfoundry:review-tests` for NO-TEST gaps.
 - `AskUserQuestion` before stopping a service or starting the app for a live repro.

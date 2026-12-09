@@ -92,8 +92,8 @@ come later (`/stackfoundry:scaffold-test-harness` once code exists).
 
 ## 3. Research
 
-Collect the unique packs across all targets. Dispatch one `stackfoundry:stack-researcher` per pack **in one
-message** (batches of about six when there are many). Each brief carries `pack:`, `versions:` (where each is pinned),
+Collect the unique packs across all targets. Dispatch one `stackfoundry:stack-researcher` per pack **in one message** (batches of about six when there are many, never more than 20 at once:
+`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Each brief carries `pack:`, `versions:` (where each is pinned),
 `evidence:` (the targets and files using it), `exposure:` and `stakes:` of those targets, and
 `output: .stackfoundry/packs/<pack-id>/pack.json`, the one file the researcher writes. A `capability-ux-*` pack's
 brief also carries `designSystem:` (each of its targets' block); the researcher finds the control kinds itself. Follow
@@ -178,8 +178,8 @@ reads. List every file to be written, marking each **new** or **merge** (an exis
   `profile`), then `stackfoundry render-target <target> --write` and record the profile again in the manifest
   (`manifest record`). A failing gate stays in the profile, marked, and goes in the report.
 - `stackfoundry verify-plumbing .` (the repo's skills and agents), `stackfoundry globs-check` (every rulebook glob
-  matches a file), and, when the session is Claude Code, `/stackfoundry:skill-agent-verifier` for the load probe:
-  every generated rulebook loads when a matching file is read.
+  matches a file), and, when the session is Claude Code, `/stackfoundry:skill-agent-verifier probe` (the load probe
+  only, so nothing is edited): every generated rulebook loads when a matching file is read.
 - `stackfoundry change-targets --all`: no **Shadowed** section, and every **Unmapped** file is deliberate.
 - `stackfoundry size-check`: every generated file against the assistants' size limits; an error (a hard limit)
   is fixed before reporting, and each warning goes in the report.
@@ -212,7 +212,7 @@ what is ready to commit.
 - `AskUserQuestion` for the interview rounds and the one write confirmation.
 - `Bash` for `stackfoundry survey|config|outputs|pack|product|render-rule|render-rulebook|render-block|render-target|gate|manifest|extensions|verify-plumbing|globs-check|size-check|change-targets|guard` and the gate
   commands (`run_in_background` for long suites). `Read`/`Write`/`Edit` for the files.
-- `Skill` → `stackfoundry:skill-agent-verifier` for the load probe.
+- `Skill` → `stackfoundry:skill-agent-verifier` with the argument `probe`, for the load probe only.
 - Non-interactive runs: `.claude/` is a protected path, and neither `acceptEdits` nor an allow rule covers it.
   Use `--permission-mode auto` (a classifier reviews each protected write), or `bypassPermissions` only in an
   isolated, disposable clone. Interactive sessions simply prompt.

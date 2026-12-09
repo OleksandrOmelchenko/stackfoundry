@@ -321,7 +321,7 @@ class VisibleChangeRouteTests(unittest.TestCase):
 
     def test_the_code_writer_template_asks_the_state_question_and_verifies_live(self):
         fields, _, _ = split((PLUGIN / "reference/templates/code-writer-skill.md").read_text(encoding="utf-8"))
-        self.assertEqual(fields["templateVersion"], 5)
+        self.assertEqual(fields["templateVersion"], 6)
         text = self.read("reference/templates/code-writer-skill.md")
         self.assertIn("Is every state of every interactive element designed, on the motion tokens?", text)
         self.assertIn("## Visible changes", text)

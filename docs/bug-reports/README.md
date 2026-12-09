@@ -34,4 +34,6 @@ Line under the title: `**Open:** 🔴 B1 · 🟡 B3, B4`, or `**Open:** none`. O
 
 | Report | State | Open |
 |---|---|---|
+| [2026-12-04 cli sweep](2026-12-04-cli-sweep.md) | open | 🔴 C1, C2 · 🟡 C3, C11, C28, C34, C37, C38, C39 · 🔵 C14–C26, C32, C35 |
+| [2026-12-04 plugin sweep](2026-12-04-plugin-sweep.md) | open | 🟡 P3, P5, P8, P11, P16, P17, P18, P30, P31, P35 · 🔵 P19–P28, P33, P36 |
 | [2026-12-01 ui-experience review](2026-12-01-ui-experience-review.md) | partial | 🟡 B4, B5, B6, B11, B19, B20, B22, B25, B26, B34, B35, B39, B56 · 🔵 B13–B18, B21, B27, B29, B31, B37, B41–B43, B45–B47, B53 |

@@ -200,6 +200,89 @@ class MergeTests(unittest.TestCase):
         self.assertIn("two or three", (self.root / self.rel).read_text(encoding="utf-8"))
         self.assertFalse(ext.check(self.root, self.plugin).rows[0]["behind"])
 
+    def test_a_copy_an_older_release_doubled_is_reported_and_repaired(self):
+        # C34 (fix-verify, round 2): releases up to 0.7.0 left copies with their frontmatter twice.
+        f = self.root / self.rel
+        text = f.read_text(encoding="utf-8")
+        header = ext._header(text)
+        f.write_text(header + header + text[len(header):], encoding="utf-8")
+        warnings = ext.check(self.root, self.plugin).warnings
+        self.assertTrue(any("frontmatter more than once" in w for w in warnings), warnings)
+        self.assertEqual(ext.merge(self.root, self.rel, plugin_root=self.plugin)["status"], "current")
+        self.assertEqual(f.read_text(encoding="utf-8").count("extends:"), 1)
+        self.assertFalse(any("frontmatter more than once" in w for w in ext.check(self.root, self.plugin).warnings))
+
+    def test_a_doubled_pending_file_resolves_to_one_frontmatter(self):
+        self.edit_repo("Ask one question.", "Ask two questions.")
+        self.update_plugin("Ask one question.", "Ask three questions.")
+        pending = self.root / ext.merge(self.root, self.rel, plugin_root=self.plugin)["file"]
+        settled = pending.read_text(encoding="utf-8")
+        settled = settled.split("<<<<<<< repo\n")[0] + "Ask two or three.\n" + settled.split(">>>>>>> plugin\n")[1]
+        header = ext._header(settled)
+        pending.write_text(header + header + settled[len(header):], encoding="utf-8")
+        ext.merge(self.root, self.rel, resolved=True, plugin_root=self.plugin)
+        self.assertEqual((self.root / self.rel).read_text(encoding="utf-8").count("extends:"), 1)
+
+    def test_a_pending_body_that_opens_with_a_rule_keeps_its_text(self):
+        # A hand-written pending file with no frontmatter whose first line is a `---` rule: nothing is cut.
+        self.edit_repo("Ask one question.", "Ask two questions.")
+        self.update_plugin("Ask one question.", "Ask three questions.")
+        pending = self.root / ext.merge(self.root, self.rel, plugin_root=self.plugin)["file"]
+        pending.write_text("---\n\n# Demo\n\nLook around.\n\n---\n\n## Ask\n\nAsk two or three.\n", encoding="utf-8")
+        ext.merge(self.root, self.rel, resolved=True, plugin_root=self.plugin)
+        text = (self.root / self.rel).read_text(encoding="utf-8")
+        self.assertIn("Look around.", text)
+        self.assertEqual(text.count("extends:"), 1)
+
+    def cli(self, *args):
+        # run from the repo root, as the skill does, so a repo-relative file argument resolves
+        return run_cli(["extensions", *args, "--root", str(self.root), "--plugin-root", str(self.plugin)], cwd=self.root)
+
+    def test_settling_the_cli_written_merge_file_keeps_one_frontmatter(self):
+        # C34: the CLI writes the copy's frontmatter into <name>.merge.md; --resolved must not add it a second time
+        self.edit_repo("Ask one question.", "Ask two questions.")
+        self.update_plugin("Ask one question.", "Ask three questions.")
+        proc = self.cli("merge", self.rel)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        pending = self.root / (self.rel[: -len(".md")] + ext.MERGE_SUFFIX)
+        written = pending.read_text(encoding="utf-8")
+        header = "---\nextends: demo\nmode: replace\n---\n"
+        self.assertTrue(written.startswith(header))
+        # settle by removing only the marker lines, keeping both sides
+        settled = "".join(line for line in written.splitlines(keepends=True)
+                          if not line.startswith(("<<<<<<< ", "=======", ">>>>>>> ", "||||||| ")))
+        pending.write_text(settled, encoding="utf-8")
+        proc = self.cli("merge", self.rel, "--resolved")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        text = (self.root / self.rel).read_text(encoding="utf-8")
+        self.assertEqual(text, header + settled[len(header):].lstrip("\n"))
+        self.assertEqual(text.count("extends:"), 1)
+        self.assertEqual(text.count("---\n"), 2)
+        self.assertIn("Ask two questions.", text)
+        self.assertIn("Ask three questions.", text)
+        self.assertFalse(pending.exists())
+
+    def test_the_mode_switch_with_a_pending_merge_leaves_a_clean_check(self):
+        # customize step 5, replace -> extend on a copy behind the plugin with an unsettled merge
+        self.edit_repo("Ask one question.", "Ask two questions.")
+        self.update_plugin("Ask one question.", "Ask three questions.")
+        self.assertEqual(ext.merge(self.root, self.rel, plugin_root=self.plugin)["status"], "conflict")
+        pending = self.root / (self.rel[: -len(".md")] + ext.MERGE_SUFFIX)
+        self.assertTrue(pending.exists())
+        pending.unlink()  # delete the .merge.md
+        self.assertEqual(self.cli("forget", self.rel).returncode, 0)
+        (self.root / self.rel).unlink()  # delete the copy
+        proc = self.cli("new", "skill", "demo")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        # the drafted extend file: the team's change as a `## Replace:` section of the current plugin step
+        (self.root / self.rel).write_text(extension("## Replace: Ask\n\nAsk two questions.\n"), encoding="utf-8")
+        report = json.loads(self.cli("check", "--json").stdout)
+        self.assertEqual((report["errors"], report["warnings"]), ([], []))
+        self.assertEqual([r["mode"] for r in report["extensions"]], ["extend"])
+        self.assertFalse(pending.exists())
+        self.assertFalse((self.root / ".stackfoundry/extensions/.base/skills/demo.md").exists())
+        self.assertNotIn(self.rel, ext.load_index(self.root)["files"])
+
     def test_materialized_agent_base_and_forget(self):
         write(self.root, {".stackfoundry/agents/api-hunter.md": AGENT.replace("name: hunter", "name: api-hunter")})
         self.assertIn("without a base copy", " ".join(ext.check(self.root, self.plugin).warnings))

@@ -48,7 +48,13 @@ A plugin root works as well as a repo root: `stackfoundry verify-plumbing <dir>`
    `prior:`. It enumerates every skill, agent and
    rule file, checks each category, applies mechanical fixes itself (a stale path, a slash direction, a count or
    `file:line` replaced by path + symbol) and flags the rest, including a skill or agent listing that crept
-   into `CLAUDE.md`, which is the user's to remove.
+   into `CLAUDE.md`, which is the user's to remove. Of the control plane it edits only `.stackfoundry/agents/**`
+   and `.stackfoundry/rules/**`, and there never a rendered file: a pack rulebook's fix comes back flagged as a
+   `pack.json` change plus `stackfoundry pack render`, a shared rulebook's as a `targets.json` / `ecosystems.json`
+   field or `.stackfoundry/rulebook-additions/<name>.md` change plus `stackfoundry render-rulebook <name> --write`,
+   a team agent's copy as a fix to its canonical `.stackfoundry/agents/<name>.md` plus `stackfoundry render-agent`,
+   and an instruction file or a rule copy with the change to make (a copy's fix is a `stackfoundry render-rule`
+   re-render; a rule with no canonical file is the team's own and fixed in place).
 3. **Live load probe** (full sweep or `probe`). Static checks cannot prove what Claude Code loads.
    - **Canaries**, derived from the files, never a hard-coded list: the root `CLAUDE.md`'s first heading and its
      last `## ` heading (proving it loaded whole), the first `# ` heading of every rule without `paths:` (loaded

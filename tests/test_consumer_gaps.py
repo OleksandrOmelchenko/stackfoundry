@@ -8,7 +8,7 @@ from tests._support import TempRepo, run_cli, write
 
 from stackfoundry import tracker
 
-WIDE_IDS = ("SUMUP-1", "CAT-X1", "BN-C8", "I-MCP3", "A11Y-TARGET-SIZE", "EL7/N26")
+WIDE_IDS = ("PAY-1", "DOC-X1", "DB-C8", "I-API3", "UI2-FOCUS-RING", "B7/B12")
 
 
 def _report(open_ids: str, findings: list[tuple[str, str, str]]) -> str:
@@ -19,20 +19,20 @@ def _report(open_ids: str, findings: list[tuple[str, str, str]]) -> str:
 class TrackerIdTests(unittest.TestCase):
     """P3: hyphenated and slash finding ids parse; old ids parse exactly as before."""
 
-    WIDE = _report("🔴 SUMUP-1, CAT-X1 · 🟡 BN-C8, I-MCP3 · 🔵 A11Y-TARGET-SIZE, EL7/N26",
-                   [("SUMUP-1", "🔴", "⬜"), ("CAT-X1", "🔴", "⚠️"), ("BN-C8", "🟡", "⬜"), ("I-MCP3", "🟡", "⬜"),
-                    ("A11Y-TARGET-SIZE", "🔵", "⬜"), ("EL7/N26", "🔵", "⬜"), ("MB-12", "🟡", "✅")])
+    WIDE = _report("🔴 PAY-1, DOC-X1 · 🟡 DB-C8, I-API3 · 🔵 UI2-FOCUS-RING, B7/B12",
+                   [("PAY-1", "🔴", "⬜"), ("DOC-X1", "🔴", "⚠️"), ("DB-C8", "🟡", "⬜"), ("I-API3", "🟡", "⬜"),
+                    ("UI2-FOCUS-RING", "🔵", "⬜"), ("B7/B12", "🔵", "⬜"), ("OPS-12", "🟡", "✅")])
 
     def test_wide_ids_parse_and_check(self):
         items = tracker.parse(self.WIDE)["items"]
-        self.assertEqual([i["id"] for i in items], [*WIDE_IDS, "MB-12"])
+        self.assertEqual([i["id"] for i in items], [*WIDE_IDS, "OPS-12"])
         self.assertEqual(tracker.check(self.WIDE), [])
 
     def test_wide_ids_misplaced_in_banner_are_reported(self):
-        text = self.WIDE.replace("🔴 SUMUP-1, CAT-X1 · 🟡 BN-C8", "🔴 CAT-X1 · 🟡 SUMUP-1, BN-C8")
-        self.assertIn("SUMUP-1 is listed under the wrong severity in the banner", tracker.check(text))
-        text = self.WIDE.replace("EL7/N26", "EL7/N27", 1)
-        self.assertTrue(any("not open" in p and "N27" in p for p in tracker.check(text)), tracker.check(text))
+        text = self.WIDE.replace("🔴 PAY-1, DOC-X1 · 🟡 DB-C8", "🔴 DOC-X1 · 🟡 PAY-1, DB-C8")
+        self.assertIn("PAY-1 is listed under the wrong severity in the banner", tracker.check(text))
+        text = self.WIDE.replace("B7/B12", "B7/B13", 1)
+        self.assertTrue(any("not open" in p and "B13" in p for p in tracker.check(text)), tracker.check(text))
 
     def test_backlog_lists_wide_ids(self):
         with TempRepo({"docs/bug-reports/2026-01-01-area-sweep.md": self.WIDE}) as root:

@@ -45,7 +45,8 @@ assumes an expected value the sources don't state. Rules: `.stackfoundry/rules/t
    the rulebooks, generated contracts (API schema, client models, error types, enums), declared contracts in code,
    bug-report findings (open and fixed). Build the **existing-test inventory** (`path::TestName`) from the target's
    `testPaths` near the scope.
-4. **Fan out** one `test-designer` per sub-area (a service, a page, a lifecycle), all in **one message**. Brief per
+4. **Fan out** one `test-designer` per sub-area (a service, a page, a lifecycle), **at most 20 per message**, the
+   next batch sent as earlier ones return (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Brief per
    the authoring contract: `target`, `scope: area: <sub-area>`, `mode: area | diff | report`, `prior:` the oracle
    source list, the inventory and the relevant findings or spec sections, `concurrency: read-only, do not build`.
    Never the author's intent. A target with `materialized.test-designer` gets that repo agent instead.
@@ -70,7 +71,8 @@ Writes only the design file and its index row. Never a test, product code, or a 
 
 - `Bash`: `stackfoundry change-targets`, `stackfoundry tracker check`. `Read`/`Grep`/`Glob` for sources and the
   test inventory.
-- `Agent` with `subagent_type: "stackfoundry:test-designer"`, one per sub-area in a single message.
+- `Agent` with `subagent_type: "stackfoundry:test-designer"`, one per sub-area, in batches of at most 20 per
+  message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Write` the design from `${CLAUDE_PLUGIN_ROOT}/reference/trackers/test-design.md`; `Edit` the index (README
   template: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/test-designs-README.md`).
 - `AskUserQuestion` for blocking questions.

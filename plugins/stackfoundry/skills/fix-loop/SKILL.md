@@ -53,10 +53,16 @@ is an existing skill; this one fixes their order and when to stop. It never comm
    says so. A permission prompt is the one pause it cannot avoid: say before round 1 that an agent's shell call may
    prompt and that an unanswered prompt holds the round. Never change a permission setting to avoid one.
 2. **Baseline.** `stackfoundry side-effects start --label fix-loop` records the tree, so the report can list every
-   file the run changed. No `--report`: `/stackfoundry:bug-hunt <target> diff --into <report>` per touched code
-   target (`--base` or `--files` as the scope says) and `/stackfoundry:review-changes <scope> --into <report>`, both
-   into one `<docsRoot>/bug-reports/<date>-<slug>-loop.md`. Nothing open at or above the chosen severity → say so,
-   run `side-effects end --label fix-loop`, stop.
+   file the run changed. No `--report`: first every touched target's `gate.build` and `gate.lint`, tests-only
+   targets included, one target at a time, before any agent starts; then
+   `/stackfoundry:bug-hunt <target> diff --into <report> gate: <its result>` per touched code target (`--base` or
+   `--files` as the scope says) and `/stackfoundry:review-changes <scope> --into <report> gate: <the results>`
+   with every touched target's result, so a target touched only through its tests is still built and linted, both
+   into one
+   `<docsRoot>/bug-reports/<date>-<slug>-loop.md`. Handed `gate:`,
+   neither builds after its dispatch, so no hunt's build runs while another's agents read; the 20-agent limit counts
+   across them (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Nothing open at or above
+   the chosen severity → say so, run `side-effects end --label fix-loop`, stop.
 
 Each round is steps 3 to 7.
 
@@ -76,13 +82,24 @@ Each round is steps 3 to 7.
    that caused it, fixed first next round. The gate proves this machine's platform only: when the target is built
    on other systems too (its CI, its profile), run the command its profile names for another platform where one is
    available here, and name the systems left unchecked under *Not covered*.
-5. **Verify.** `/stackfoundry:fix-verify <target> --report <report>` per target the delta touches. It flips the
-   markers; the loop never edits a marker itself. INCOMPLETE, REGRESSION and NEW-BUG go back to step 3.
-6. **Review the delta.** `/stackfoundry:review-changes <delta paths> --into <report>`, read-only and in parallel
-   with the verifiers, into the same report with new ids. Its change reviewer and per-category diff hunters are the
-   hunt, so no separate bug-hunt runs over the same files. The delta is per file, and an uncommitted file's diff holds
-   earlier work too, so name with each path the regions this round changed (a function, a section, a table row) as
-   the reviewers' scope. Reviewers get the files and regions, never what the fix was for: told the intent, a review
+5. **Verify.** `/stackfoundry:fix-verify <target> --report <report> gate: <step 4's result for it>` per target the
+   delta touches. It flips the markers; the loop never edits a marker itself. INCOMPLETE, REGRESSION and NEW-BUG go
+   back to step 3.
+6. **Review the delta.** `/stackfoundry:review-changes <delta paths> --into <report> gate: <step 4's results>`,
+   read-only and in parallel with the verifiers, into the same report with new ids. Order them so nothing builds
+   while a verifier or reviewer runs, and so verifiers and reviewers together stay within the limit of agents running
+   at once (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`):
+   1. Every gate of both skills first, one at a time: each target's fix-verify gate and review-changes' own
+      `gate.build` and `gate.lint` (its verify step) are step 4's results, handed to both skills as `gate:` since
+      the tree has not changed since, so neither builds. The tests fix-verify still needs beyond step 4's affected
+      selection run here too, against the existing build, before any agent starts.
+   2. Then the verifiers and the reviewers in one dispatch, at most 20 per message.
+   3. Then the second votes, counted with whatever is still running.
+
+   Nothing builds again until every verifier, second vote and reviewer has returned. review-changes' change reviewer
+   and per-category diff hunters are the hunt, so no separate bug-hunt runs over the same files. The delta is per
+   file, and an uncommitted file's diff holds earlier work too, so name with each path the regions this round changed
+   (a function, a section, a table row) as the reviewers' scope. Reviewers get the files and regions, never what the fix was for: told the intent, a review
    turns into a rubber stamp.
 7. **Decide.** Add one line to the report's `## Fix loop` section: the round, ids fixed, fix-verify's verdicts, new
    ids, ids parked. Then, the first rule that holds:
@@ -120,7 +137,8 @@ and later rounds skip it. A finding is parked when it:
 ## Tooling
 
 - `Skill` → `stackfoundry:bug-hunt` (baseline only), `stackfoundry:review-changes`, `stackfoundry:run-tests` and
-  `stackfoundry:fix-verify`, in the step order; their agents run through them.
+  `stackfoundry:fix-verify`, in the step order; their agents run through them. bug-hunt, review-changes and
+  fix-verify always get the gate result this loop already ran as `gate:`.
 - `Bash` for `stackfoundry side-effects|change-targets|tracker|config` and the gate commands.
 - `Read`/`Grep` to confirm each finding; `Edit`/`Write` for the fixes and the report.
 - `AskUserQuestion` in step 1 only.

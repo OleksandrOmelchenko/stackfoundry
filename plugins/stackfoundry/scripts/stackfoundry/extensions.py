@@ -70,6 +70,28 @@ def _header(text: str) -> str:
     return ""
 
 
+_KEY_LINE = re.compile(r"^[A-Za-z_][\w-]*\s*:")
+
+
+def _frontmatter(text: str) -> str:
+    """Like `_header`, but only a block whose lines are all `key: value` (or blank) counts: a body that opens with a
+    `---` rule is not frontmatter."""
+    head = _header(text)
+    inner = head.split("\n")[1:-2]
+    return head if head and all(not ln.strip() or _KEY_LINE.match(ln) for ln in inner) else ""
+
+
+def _extra_headers(body: str) -> str:
+    """The body without the stray `extends:` frontmatter blocks an earlier `merge --resolved` wrote at its top (the
+    copy keeps one header; releases up to 0.7.0 repeated it on every resolve)."""
+    while True:
+        rest = body.lstrip("\n")
+        block = _frontmatter(rest)
+        if not block or not re.search(r"^extends\s*:", block, re.M):
+            return body
+        body = rest[len(block):]
+
+
 def norm(heading: str) -> str:
     """An anchor or heading as compared: number prefix, emphasis and case dropped."""
     h = NUMBER.sub("", heading.strip())
@@ -295,6 +317,11 @@ def check(root: Path, plugin_root: Path = PLUGIN_ROOT) -> Report:
         if not (root / rel).is_file():
             rep.warnings.append(f"{rel}: has a base copy but no file; run `extensions forget {rel}`")
             continue
+        copy = _read(root / rel)
+        below = copy[len(_header(copy)):]
+        if _extra_headers(below) != below:
+            rep.warnings.append(f"{rel}: carries its frontmatter more than once; run `extensions merge {rel}` to "
+                                "repair it")
         if not base.is_file():
             rep.errors.append(f"{rel}: its base copy {_base_path(rel)} is missing; upgrades cannot merge it")
         if rel.startswith(f"{MATERIALIZED_DIR.as_posix()}/"):
@@ -467,12 +494,21 @@ def merge(root: Path, fork_rel: str, resolved: bool = False, plugin_root: Path =
         merged = _read(pending)
         if re.search(r"^(<{7}|>{7}) ", merged, re.M):
             raise ValueError(f"{pending.relative_to(root).as_posix()}: still has conflict markers")
+        # The pending file is the copy's frontmatter plus the merged body (written below on a conflict): drop its
+        # frontmatter so the copy keeps exactly one, however often a merge is settled.
+        pending_header = _frontmatter(merged)
+        merged = _extra_headers(merged[len(pending_header):])
+        header = header or pending_header
         conflicts = 0
     else:
         base = _read(base_file)
+        own = text[len(header):] if header else text
+        clean = _extra_headers(own)
         if theirs == base:
+            if clean != own:  # repair a copy an earlier resolve left with its frontmatter twice
+                _write(fork, header + clean.lstrip("\n"), crlf)
             return {"status": "current", "conflicts": 0, "file": fork_rel}
-        merged, conflicts = _merge3(text[len(header):] if header else text, base, theirs)
+        merged, conflicts = _merge3(clean, base, theirs)
         if conflicts:
             _write(pending, header + merged, crlf)
             return {"status": "conflict", "conflicts": conflicts, "file": pending.relative_to(root).as_posix()}

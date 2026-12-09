@@ -45,7 +45,8 @@ code. Living-doc rules: `.stackfoundry/rules/documentation.md` (path + symbol, n
 4. **Challenge the gaps.** Each 🔴/🟡 gap goes to a fresh `security-reviewer` (`mode: review`, `scope: files:` the
    entry point) told to find the mitigation the model missed; a gap a real control closes becomes a mitigated
    threat. Effort (the user's words, else the repo's `defaultEffort`, `stackfoundry config defaultEffort`):
-   thorough → three votes, the gap stands on two.
+   thorough → three votes, the gap stands on two. Challenges and votes go at most 20 per message, the next batch
+   sent as earlier ones return (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 5. **Write** the model (below), run `stackfoundry tracker check <file>` and fix until clean, and add or refresh its
    row in `<docsRoot>/security/README.md` (create it from
    `${CLAUDE_PLUGIN_ROOT}/reference/trackers/security-README.md` if absent).
@@ -95,8 +96,8 @@ Gap ids use the prefix `T` and are never reused; markers follow the bug-report t
 ## Tooling
 
 - `Agent` with `subagent_type: "stackfoundry:web-researcher"` for the advisories, then
-  `"stackfoundry:security-reviewer"`: one in threat-model mode, then the gap challenges
-  in a single message.
+  `"stackfoundry:security-reviewer"`: one in threat-model mode, then the gap challenges in batches of at most 20
+  per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Grep`/`Glob` for the profiles, rulebooks and prior findings; `Write`/`Edit` for the model and the README.
 - `Bash`: `stackfoundry tracker check`.
 - `AskUserQuestion` when exposure or stakes are missing, and for risk acceptance.

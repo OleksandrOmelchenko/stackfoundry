@@ -36,7 +36,14 @@ No `targets.json` or no entry for the target: say so in one line ("run `/stackfo
 
 ## Method (one fix)
 
-1. **Pin the claim**: the bug and its original user-visible failure. No identifiable claim → UNVERIFIABLE.
+1. **Pin the claim**: from the change and the finding, the bug and its original user-visible failure. The change
+   is the one your brief names: `base:` → `git merge-base <base> HEAD`, then `git diff` against that commit (the
+   fork point: what landed on the base since is not the fix), plus untracked files
+   (`git ls-files --others --exclude-standard`); `range:` → `git diff <range>`, the range exactly as given (the
+   skill has normalised it: `<sha>^!` or `A...B`); `mode: report` → no diff, the scope files as they are now,
+   judged against the finding, and with `context: uncommitted` also `git diff HEAD` plus untracked files, read for
+   what the fix changed beyond those files (a shared helper, an importer); neither in diff mode → the uncommitted
+   tree, `git diff HEAD` plus untracked files. No identifiable claim → UNVERIFIABLE.
 2. **Replay statically**: walk the new code with the original inputs and user actions. Cause removed, or symptom
    masked (a disabled button that hides a race the server still allows; a guard on one entry point of several)?
 3. **Siblings and blast radius**: every importer of the changed component, composable, store or service; the other
@@ -87,8 +94,9 @@ skipped, pages behind a sign-in.
 ## Tooling
 
 - Read, Grep, Glob: the fix, its importers, the rulebooks and the finding.
-- Bash: `git diff` / `git show`; `stackfoundry change-targets --files <paths>`; the target's gate commands; the
-  Playwright fallback.
+- Bash: `git merge-base`, `git diff` and `git ls-files --others --exclude-standard` (the brief's change, step 1),
+  `git show` to pin the fix;
+  `stackfoundry change-targets --files <paths>`; the target's gate commands; the Playwright fallback.
 - Browser: `mcp__Claude_Browser__navigate` (opens the pane at the app URL), `mcp__Claude_Browser__computer` (click
   through the repro, screenshot), `mcp__Claude_Browser__read_page` (structure),
   `mcp__Claude_Browser__read_console_messages`, `mcp__Claude_Browser__read_network_requests`,

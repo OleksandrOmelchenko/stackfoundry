@@ -214,6 +214,13 @@ def build_marketplace_files(src: dict, market: dict) -> dict[str, str]:
     return files
 
 
+def copy_version_manifest(out: Path) -> None:
+    """The CLI reads the installed version from `.claude-plugin/plugin.json` under its plugin root (manifest records,
+    extension forks, the radar): every build ships it, whatever manifest its assistant reads."""
+    (out / ".claude-plugin").mkdir(exist_ok=True)
+    shutil.copy2(PLUGIN / ".claude-plugin" / "plugin.json", out / ".claude-plugin" / "plugin.json")
+
+
 def build_gemini(src: dict, out: Path) -> None:
     """A complete Gemini CLI extension at `out` (replaced if it exists)."""
     if out.exists():
@@ -225,6 +232,7 @@ def build_gemini(src: dict, out: Path) -> None:
         shutil.copytree(PLUGIN / name, out / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for name in ("README.md", "CHANGELOG.md"):
         shutil.copy2(PLUGIN / name, out / name)
+    copy_version_manifest(out)
     (out / "agents").mkdir()
     for agent in sorted((PLUGIN / "agents").glob("*.md")):
         (out / "agents" / agent.name).write_text(render_agent(agent.read_text(encoding="utf-8"), "gemini"),
@@ -284,6 +292,7 @@ def build_antigravity(src: dict, out: Path) -> None:
         shutil.copytree(PLUGIN / name, out / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for name in ("README.md", "CHANGELOG.md"):
         shutil.copy2(PLUGIN / name, out / name)
+    copy_version_manifest(out)
     for skill in sorted((PLUGIN / "skills").glob("*/SKILL.md")):
         shutil.copytree(skill.parent, out / "skills" / skill.parent.name,
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))

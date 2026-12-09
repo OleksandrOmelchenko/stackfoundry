@@ -171,8 +171,11 @@ def walk(root: Path, signals: dict, unreadable: list[str] | None = None) -> list
 
 
 def _read(root: Path, rel: str) -> str:
+    # utf-8-sig: Windows editors write manifests with a BOM, which npm and pip accept. A manifest past the size cap
+    # is read only up to it: no real one comes near, and the parsers' work grows with the text.
     try:
-        return (root / rel).read_text(encoding="utf-8", errors="replace")
+        with open(root / rel, encoding="utf-8-sig", errors="replace") as f:
+            return f.read(GENERATED_MAX_SIZE)
     except OSError:
         return ""
 
@@ -181,16 +184,18 @@ def _read(root: Path, rel: str) -> str:
 
 def parse_dotnet(text: str) -> tuple[list[str], dict]:
     facts: dict = {}
-    sdk = re.search(r"<Project[^>]*\bSdk\s*=\s*\"([^\"]+)\"", text)
+    # Tag bodies are [^<>]* and values [^<]* with the trim done in Python: patterns whose parts can match the same
+    # characters backtrack polynomially on a crafted file.
+    sdk = re.search(r"<Project\b[^<>]*?\bSdk\s*=\s*\"([^\"]+)\"", text)
     if sdk:
         facts["sdk"] = sdk.group(1).split("/")[0]
     for prop in ("OutputType", "TargetFramework", "TargetFrameworks", "UseWPF", "UseWindowsForms", "UseWinUI",
                  "UseMaui", "IsTestProject", "IsAspireHost", "IsPackable", "Nullable", "LangVersion"):
-        m = re.search(rf"<{prop}>\s*([^<]*?)\s*</{prop}>", text)
+        m = re.search(rf"<{prop}>([^<]*)</{prop}>", text)
         if m:
-            facts[prop] = m.group(1)
-    deps = re.findall(r"<PackageReference\s+[^>]*Include\s*=\s*\"([^\"]+)\"", text)
-    refs = re.findall(r"<ProjectReference\s+[^>]*Include\s*=\s*\"([^\"]+)\"", text)
+            facts[prop] = m.group(1).strip()
+    deps = re.findall(r"<PackageReference\s[^<>]*?\bInclude\s*=\s*\"([^\"]+)\"", text)
+    refs = re.findall(r"<ProjectReference\s[^<>]*?\bInclude\s*=\s*\"([^\"]+)\"", text)
     if refs:
         facts["projectReferences"] = [r.replace("\\", "/") for r in refs]
     return deps, facts
@@ -282,7 +287,8 @@ def parse_go_mod(text: str) -> tuple[list[str], dict]:
     g = re.search(r"^go\s+(\S+)", text, flags=re.M)
     if g:
         facts["go"] = g.group(1)
-    deps = re.findall(r"^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]{2,}/[^\s]+)\s+v", text, flags=re.M)
+    # [ \t]*, not \s*: under re.M a leading \s* runs across newlines and backtracks on a file of blank lines.
+    deps = re.findall(r"^[ \t]*(?:require[ \t]+)?([a-z0-9.-]+\.[a-z]{2,}/[^\s]+)[ \t]+v", text, flags=re.M)
     return deps, facts
 
 
@@ -309,9 +315,9 @@ def parse_claude_plugin(text: str) -> tuple[list[str], dict]:
 
 
 def parse_maven(text: str) -> tuple[list[str], dict]:
-    groups = re.findall(r"<groupId>\s*([^<]+?)\s*</groupId>", text)
-    artifacts = re.findall(r"<artifactId>\s*([^<]+?)\s*</artifactId>", text)
-    return sorted(set(groups + artifacts)), {}
+    # [^<]* then a trim in Python: `\s*([^<]+?)\s*` backtracks polynomially on a crafted pom.xml.
+    names = [m.strip() for tag in ("groupId", "artifactId") for m in re.findall(rf"<{tag}>([^<]*)</{tag}>", text)]
+    return sorted({n for n in names if n}), {}
 
 
 def parse_gradle(text: str) -> tuple[list[str], dict]:
@@ -322,7 +328,7 @@ def parse_gradle(text: str) -> tuple[list[str], dict]:
 
 
 def parse_gemfile(text: str) -> tuple[list[str], dict]:
-    return re.findall(r"^\s*gem\s+[\"']([^\"']+)[\"']", text, flags=re.M), {}
+    return re.findall(r"^[ \t]*gem[ \t]+[\"']([^\"']+)[\"']", text, flags=re.M), {}
 
 
 def parse_composer(text: str) -> tuple[list[str], dict]:

@@ -1,7 +1,7 @@
 ---
 name: plan-sync-reviewer
 description: Confirms a backlog plan was retired correctly after implementation — plan file deleted, living spec with Category, Status and index row, instructions and rulebooks synced, no volatile facts. Read-only. Dispatched by implement-plan and retire-plan before the change is committed.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, PowerShell
 ---
 
 # Plan sync reviewer
@@ -74,3 +74,6 @@ Ranked, each with the file and a concrete fix:
 `Bash` for read-only `git status`/`git diff`, `stackfoundry backlog`, `stackfoundry volatile-facts`,
 `stackfoundry change-targets` and `stackfoundry verify-plumbing`; `Grep`, `Glob` and `Read` for the plan, spec and instruction files. No `Edit` or `Write` in the
 grant.
+
+`PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
+`Bash` refuses to launch pwsh); `Bash` otherwise.

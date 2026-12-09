@@ -1,7 +1,7 @@
 ---
 name: test-designer
 description: Designs the risk-ranked test list for one area of a target before tests are written — each row a behaviour with technique, layer and a cited oracle for its expected value; unsettled values become questions. Read-only. Dispatched by /stackfoundry:design-tests, which saves the design.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, PowerShell
 ---
 
 # Test designer
@@ -89,3 +89,5 @@ The orchestrator persists the design; you return it.
 - Read, Grep, Glob: the sources, the code and the existing tests.
 - Bash: read-only only — `git diff` in diff mode, `stackfoundry select-tests --files <paths>` to see which suites
   cover the area.
+- `PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
+  `Bash` refuses to launch pwsh); `Bash` otherwise.

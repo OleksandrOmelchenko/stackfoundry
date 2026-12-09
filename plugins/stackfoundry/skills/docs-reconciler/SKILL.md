@@ -55,11 +55,18 @@ citations: exclude them; their freshness is `/stackfoundry:tech-radar`'s job.
 ## Procedure
 
 1. **Resolve scope** from the argument.
-2. **Fan out** one `docs-reconciler` agent per area, all in one message: the areas share no files. In a sweep,
+2. **Fan out** one `docs-reconciler` agent per area, all in one message (five areas at most, so never more than 20 at
+   once: `${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`): the areas share no files. In a sweep,
    the `skills` area is light; for the structural audit run `/stackfoundry:skill-agent-verifier` instead.
 3. Each agent reads its docs, checks every checkable claim against the current code, applies mechanical fixes
    (a stale follow-up, a drifted index row or banner, a broken link, a renamed skill or agent, a volatile fact with
-   an obvious replacement) and flags whatever needs judgment.
+   an obvious replacement) and flags whatever needs judgment. Of the control plane it edits only `CLAUDE.md`,
+   `AGENTS.md` and `GEMINI.md`: a fix in `.stackfoundry/rules/`, `profile.md`, a target profile, a rule copy or a
+   team agent comes back flagged with the change to make, at its source for a rendered file (a pack rulebook's
+   `pack.json` plus `stackfoundry pack render`; a shared rulebook's `targets.json` / `ecosystems.json` field or
+   `.stackfoundry/rulebook-additions/<name>.md` plus `stackfoundry render-rulebook <name> --write`; a rule copy's
+   `stackfoundry render-rule` re-render (a rule with no canonical file is the team's own, fixed in place); a team agent's canonical `.stackfoundry/agents/<name>.md` plus
+   `stackfoundry render-agent`).
 4. **Merge** into one report: **fixed** (file + one-line reason) and **flagged** (file + the open question). Never
    drop a flagged item: a sweep that hides its uncertain cases is worse than one that surfaces them.
 5. Point each flagged plan at `/stackfoundry:retire-plan` and each flagged finding at `/stackfoundry:fix-verify`.

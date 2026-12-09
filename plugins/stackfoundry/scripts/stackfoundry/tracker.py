@@ -14,7 +14,7 @@ Test design
   🚫 dropped. Open = anything but ✅ and 🚫.
 
 A finding id is upper-case letters and digits in parts joined by `-`, optionally several joined by `/` (`B1`,
-`SUMUP-1`, `A11Y-TARGET-SIZE`, `EL7/N26`), and holds at least one digit, so banner words (`OPEN`, `PARTIAL`) never
+`PAY-1`, `UI-FOCUS-2`, `B7/B12`), and holds at least one digit, so banner words (`OPEN`, `PARTIAL`) never
 read as ids. In a banner, a token that is no finding id of the file reads as its `-`/`/` parts (`B1/B2` is two ids).
 
 The banner lists open ids, never tallies: a count goes stale the moment one finding moves.

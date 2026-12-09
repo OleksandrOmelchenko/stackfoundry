@@ -32,13 +32,42 @@ abspath() {
   return 1
 }
 
+# Git Bash and other MSYS shells hand python.exe a Windows form of "$cli" (/c/... -> C:/...) only while MSYS path
+# conversion is on. Users who switch it off for Docker (MSYS_NO_PATHCONV, MSYS2_ARG_CONV_EXCL) would get exit 2 from
+# Python, which a hook reads as "block". Convert it here in that case only (cygpath exists only under MSYS and
+# Cygwin), so the usual call starts no extra process. MSYS_NO_PATHCONV turns conversion off even when set to an empty
+# value, so test whether a variable is set, not whether it holds something. Cygwin never converts arguments for a
+# Windows program, so a /cygdrive/ path is converted too (a Cygwin install with another cygdrive prefix is not seen).
+wincli=
+noconv=
+if [ -n "${MSYS_NO_PATHCONV+x}" ] || [ -n "${MSYS2_ARG_CONV_EXCL+x}" ]; then
+  noconv=1
+fi
+case $cli in /cygdrive/*) noconv=1 ;; esac
+if [ -n "$noconv" ]; then
+  # cygpath cuts a non-ASCII path short under a C locale, and a cut path must never reach Python.
+  if cp=$(abspath cygpath) && w=$(LC_ALL=C.UTF-8 "$cp" -m "$cli" 2>/dev/null) && [ -n "$w" ] && [ -f "$w" ]; then
+    wincli=$w
+  fi
+fi
+
+# The CLI path for the interpreter in "$@": the Windows form only for a native Windows build. A POSIX build under
+# MSYS2 or Cygwin gets no conversion from an MSYS exec either, and reads C:/... as a relative path.
+cli_for() {
+  if [ -n "$wincli" ] && "$@" -c 'import os, sys; sys.exit(os.name != "nt")' >/dev/null 2>&1; then
+    printf '%s\n' "$wincli"
+  else
+    printf '%s\n' "$cli"
+  fi
+}
+
 for name in python3 python; do
   if p=$(abspath "$name") && ok "$p"; then
-    exec "$p" -I "$cli" "$@"
+    exec "$p" -I "$(cli_for "$p")" "$@"
   fi
 done
 if p=$(abspath py) && ok "$p" -3; then
-  exec "$p" -3 -I "$cli" "$@"
+  exec "$p" -3 -I "$(cli_for "$p" -3)" "$@"
 fi
 
 echo "stackfoundry: Python 3.11 or newer is required (tried python3, python, py -3 at absolute paths on PATH)." >&2

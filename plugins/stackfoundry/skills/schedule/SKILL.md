@@ -71,8 +71,14 @@ approves every tool.
    profile: say "run `/stackfoundry:init` first" and stop.
 2. **Load the scheduling tools**: `ToolSearch` with the query `scheduled task`. When they load, list the existing
    tasks and match on the task ids below, so nothing is registered twice (an existing one is offered for update).
-3. **Ask once** (`AskUserQuestion`): a multi-select over the applicable rows, and for flaky-watch nightly vs weekly.
-   Show each task's id, cadence and prompt before asking.
+3. **Ask once** (`AskUserQuestion`, one round): a multi-select over the applicable rows, for flaky-watch nightly vs
+   weekly, and how each run gets its permissions: **Write the rules to `.claude/settings.local.json`** (this clone,
+   this machine, not committed; they also apply to every other session in this clone) or **Approve per task** (step
+   4's **Run now** alternative, no settings change). Before asking, show each task's id, cadence and prompt, and the
+   output of `stackfoundry schedule rules <skill>` for each applicable row: the exact rules the write would add.
+   `stackfoundry schedule check` with no names lists the skills whose rules this clone already recorded. The write
+   replaces that recorded set, so it covers those skills plus the newly approved ones; a recorded skill the user
+   now leaves out loses its rules: show those rules as the ones the write would remove.
 4. **Create** each approved task with the create tool: `taskId` `stackfoundry-<skill>-<repo folder name>`, a title,
    a one-line description, the cron expression, and a self-contained prompt (each run starts with no memory):
 
@@ -85,19 +91,19 @@ approves every tool.
    the user:
    - tasks run while the desktop app is open, and a missed run happens on the next launch;
    - a desktop task takes no command-line flags, so the run gets the rules of *The permission line* from the
-     settings: `stackfoundry schedule rules <every approved skill> --write` merges them into
-     `.claude/settings.local.json` (this clone, this machine, not committed). It records which rules it owns, so a
-     later rewrite replaces only those. `--to project` (the committed `.claude/settings.json`, which every teammate
-     and session inherits) only when the user asks for it;
-   - the trade-off: those local rules also apply to every other session in this clone. The per-task alternative:
-     start each task once from the app (**Run now**) and approve its tools there; the app stores those approvals on
-     the task and reuses them on later runs. Offer it when the user would rather not widen the local settings.
-     `allowed-tools` in the task's own file does not work (`reference/clients.md`, *Claude desktop scheduled
-     tasks*);
+     settings. Only when the user chose the rules write at step 3: `stackfoundry schedule rules <every scheduled
+     skill> --write`, naming the already-recorded skills the user kept as well as the new ones (the skills left
+     out lose their rules), merges the rules shown there into `.claude/settings.local.json`. It records which rules
+     it owns, so a later rewrite replaces only those. `--to project` (the committed `.claude/settings.json`, which every
+     teammate and session inherits) only when the user asks for it;
+   - the per-task alternative, when the user chose it: start each task once from the app (**Run now**) and approve
+     its tools there; the app stores those approvals on the task and reuses them on later runs. `allowed-tools` in
+     the task's own file does not work (`reference/clients.md`, *Claude desktop scheduled tasks*);
    - a task created from an Auto session is saved in Auto mode, where a classifier decides each call: say so, and
      that the user can change the task's mode in the app;
-   - `stackfoundry schedule check` afterwards: every approved skill must come back ok, and what is still missing is
-     shown, never left for the first run to discover;
+   - after the rules write, `stackfoundry schedule check`: every approved skill must come back ok, and what is still
+     missing is shown, never left for the first run to discover. With per-task approval the check does not apply
+     (it reads the settings, which that choice leaves alone): say so;
    - a command those rules don't allow stalls or is denied.
 5. **No scheduling tools in this session**: print, per approved task, the exact title, schedule and prompt to enter
    in the desktop app's scheduled-tasks screen, and show the alternatives below.
@@ -163,11 +169,13 @@ toolchain.
 
 ## Boundaries
 
-Nothing is created, updated or deleted before the user's yes; existing tasks are never removed. No workflow file,
-settings change or git write unless the user asks for that exact action.
+Nothing is created, updated or deleted before the user's yes; existing tasks are never removed. The settings write
+is only the rules shown at step 3, and only when the user chose it there. No other settings change, workflow file
+or git write unless the user asks for that exact action.
 
 ## Tooling
 
-- `Read` / `Bash` for the profile, the repo path and `stackfoundry schedule rules`.
+- `Read` / `Bash` for the profile, the repo path and `stackfoundry schedule rules` and `schedule check` (shown at
+  step 3; `--write` and the check after it at step 4, only when the rules write was chosen).
 - `ToolSearch` (`scheduled task`) to load the scheduled-tasks tools, then their list and create (or update) calls.
-- `AskUserQuestion` once, at step 3.
+- `AskUserQuestion` once, at step 3 (the tasks and the settings write together).

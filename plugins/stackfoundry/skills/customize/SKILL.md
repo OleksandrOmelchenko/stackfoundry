@@ -57,21 +57,56 @@ Ask (header `How`):
 - **Replace it**: a full copy the team edits freely; upgrades three-way merge the plugin's later changes into it.
   Recommend it only when more than about half of the steps change.
 
+An extension that already exists keeps its mode unless the user picks the other one; then the old file goes in step
+5, and its content is carried into the draft, so nothing the team wrote is lost:
+
+- `extend` → `replace`: each section becomes an edit to the copy at its anchor. A `## Target: <name>` section is
+  written into the copy as an explicit condition ("Only when the run's target is `<name>`: …"), never as text that
+  applies to every target.
+- `replace` → `extend`: the team's changes are the copy's body compared with its recorded base,
+  `.stackfoundry/extensions/.base/<kind>/<name>.md` (`<kind>` is `skills` or `agents`; the plugin text the copy was
+  taken from), never with the current plugin file: lines the plugin added since the copy was taken are not the
+  team's, and drafted against the plugin file they would become `## Replace:` sections. If
+  `.stackfoundry/extensions/<kind>/<name>.merge.md` is there (an unsettled merge), first ask whether to settle it
+  (the user removes the conflict markers, then `stackfoundry extensions merge <file> --resolved`) or drop it (it is
+  deleted in step 5). When the copy is behind the plugin (`behind` in `stackfoundry extensions list --json`), offer
+  `stackfoundry extensions merge <file>` first; a conflict leaves a `<name>.merge.md` to settle or drop as above.
+  Settling or merging (each only with the user's yes here) moves the base forward, so compare after it. If the user
+  declines the merge, build each `## Replace:` section from the current plugin step with the team's change applied,
+  never from the stale copy's text, which would drop the plugin's newer lines; where the team's change cannot be
+  told apart, mark the section for the user to confirm, as when no base is recorded. No base recorded: say so,
+  compare with the plugin file, and mark each section that may be the plugin's newer text for the user to confirm.
+
 ## 4. Draft
 
 - `extend`: draft the sections against the plugin file's current headings: `## Rules` for what applies throughout,
   `## Before:` / `## After:` / `## Replace:` a heading (without its number) for a step, `## Target: <name>` for one
   target. Keep each section to what the user asked; never restate the plugin's text.
-- `replace`: `stackfoundry extensions new skill|agent <name> --replace` writes the copy and its base; then draft the
-  edits to it.
+- `replace`: draft the edits against the plugin file read in step 1, or against the existing `replace` copy when
+  there is one, nothing written yet: a new copy and its base are created in step 5, after the yes.
 - Check the draft against the fixed contract (confirmations, guards, git policy, brief fields, report and tracker
   shape, severity and verdict words). A draft that touches it is changed or dropped, and you say why.
-- Show the full file (or the diff, for `replace`) and ask to write it.
+- Show the full file (or the diff against the plugin file or the existing copy, for `replace`) and ask to write it.
+  A mode switch's question names every file step 5 deletes: the old `extend` file, or the `replace` copy with its
+  base (`.stackfoundry/extensions/.base/<kind>/<name>.md`) and any `<name>.merge.md` beside it. On a no, nothing was
+  written or deleted, except by a merge the user approved in step 3 (the merged copy and its base, or a
+  `<name>.merge.md` left by a conflict), which stays: stop, or redraft.
 
 ## 5. Write and check
 
+Only after the yes in step 4:
+
 - New `extend` file: `stackfoundry extensions new skill|agent <name>`, then write the drafted sections into it. An
   existing one: edit only its sections.
+- New `replace` copy: `stackfoundry extensions new skill|agent <name> --replace` writes the copy and its base; then
+  apply the approved edits to the copy. An existing one: edit it in place (the command refuses a file that already
+  exists, and its base stays as recorded).
+- Switching mode (the command refuses a file that already exists), deleting only the files step 4's confirmation
+  named: `extend` → `replace`, delete the `extend` file, then `extensions new … --replace` and apply the drafted
+  edits; `replace` → `extend`, first delete `<name>.merge.md` if it is still there (a settled one is already gone),
+  since `merge --resolved` fails once the base is forgotten; then `stackfoundry extensions forget <file>` (it deletes
+  the recorded base, so the sections were drafted from it in step 4), delete the copy, then `extensions new …` and
+  write the drafted sections.
 - `stackfoundry extensions check`; fix every error it reports for this file.
 - Never touch the plugin's files, another extension, or anything outside `.stackfoundry/extensions/`.
 
@@ -80,7 +115,8 @@ Ask (header `How`):
 - What changed and when it applies: "from the next run of `<name>`, in every assistant that reads this repo".
 - Upgrades keep it: an `extend` file is re-checked against renamed headings, a `replace` copy is merged with the
   plugin's changes (`/stackfoundry:upgrade`).
-- Undo: delete the file; for a replacement, also `stackfoundry extensions forget <file>`.
+- Undo: delete the file; for a replacement, also delete `<name>.merge.md` if it is there, before
+  `stackfoundry extensions forget <file>` (once the base is forgotten the merge can no longer be settled).
 - No git writes: the user commits the file with the rest of the repo.
 
 ## Boundaries
@@ -92,5 +128,6 @@ Ask (header `How`):
 ## Tooling
 
 - `Read`/`Grep` the plugin file, `reference/extensions.md` and the profile; `Write`/`Edit` the extension file.
-- `Bash` for `stackfoundry extensions list|new|check|forget`.
+- `Bash` for `stackfoundry extensions list|new|check|merge|forget`, and `rm` (PowerShell: `Remove-Item`) for the
+  files a mode switch deletes after the yes: the old extension file and an unsettled `<name>.merge.md`.
 - `AskUserQuestion` for the skill, the mode and the go-ahead to write.

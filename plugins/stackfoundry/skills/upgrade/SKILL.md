@@ -110,7 +110,8 @@ rewritten by an upgrade; this step makes sure they still fit the new plugin.
 `stackfoundry schedule rules --rewrite` (the scheduled runs' allow rules name the plugin's folder, which moved;
 it changes only rules stackfoundry wrote, and does nothing where none were) and `stackfoundry schedule check`
 (what a scheduled run would still be denied goes in the report), then `stackfoundry verify-plumbing .`
-and `stackfoundry size-check`, then `/stackfoundry:skill-agent-verifier`. Report: replaced, merged, kept, skipped,
+and `stackfoundry size-check`, then, when the session is Claude Code, `/stackfoundry:skill-agent-verifier probe`
+(the load probe only, so nothing is edited after the files were recorded). Report: replaced, merged, kept, skipped,
 the extensions re-anchored or merged, and anything the changelog says needs a manual step. Do not commit.
 
 ## Tooling
@@ -120,4 +121,4 @@ the extensions re-anchored or merged, and anything the changelog says needs a ma
 - `Read` the templates through `${CLAUDE_PLUGIN_ROOT}/reference/templates/`, `rulebooks/` and `trackers/`;
   `Write`/`Edit` the files.
 - `AskUserQuestion` once (one question per edited file, four per call).
-- `Skill` → `stackfoundry:skill-agent-verifier`.
+- `Skill` → `stackfoundry:skill-agent-verifier` with the argument `probe`, for the load probe only.

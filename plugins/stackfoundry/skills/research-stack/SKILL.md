@@ -50,9 +50,10 @@ deprecations now in use, changed guidance) and keeps every `repoConvention` the 
 ## 3. Review the result
 
 - Reject any rule without a source or without grounding; say which.
-- **New pack**: before anything is written, show its rules (each rule's text in one line), its `rulebookPaths` and
-  every `stackfoundry pack check` warning. The rulebook loads into every matching session, and text from a fetched
-  page could otherwise go in unseen.
+- **New pack**: before anything is written, show its rules (each rule's text in one line), its `rulebookPaths`,
+  every `stackfoundry pack check` warning, and that it also changes the stackfoundry block of each instruction file
+  (`render-block --diff`, shown in step 4 once the rulebook it lists exists). The rulebook loads into every matching
+  session, and text from a fetched page could otherwise go in unseen.
   - **Warnings that need the user's confirmation:** a catch-all path, a URL that is no source, a command to run that
     is no gate, test or discover command, and text addressed to an agent.
   - **On a doubt:** a rule the user doubts goes back to the researcher or is dropped, never rewritten by you.
@@ -71,7 +72,12 @@ deprecations now in use, changed guidance) and keeps every `repoConvention` the 
   `stackfoundry manifest diff --json`: **edited** by the team, or recorded as `merged` → show the regenerated text
   beside the current one and ask (take new · keep mine · merge by hand); untouched or new → write it.
 - New pack: add it to the targets' `packs`, check and record `targets.json` as in step 1, and regenerate each
-  instruction file's block (`stackfoundry render-block --write`).
+  instruction file's block between its markers only: show `stackfoundry render-block --diff` (the change and each
+  file's size before and after; it lists only the instruction files of the repo's configured assistants) and ask,
+  then `stackfoundry render-block --write`; on a no, leave the blocks as they are and say so in the report. Record
+  the block of each file the diff listed, and no other, with `stackfoundry manifest record <file> --template
+  reference/templates/instructions-block.md`. It also writes or removes `.stackfoundry/rulebooks.md`: record it the
+  same way when written, and `manifest forget` it when removed.
 - **Code writers.** A new pack is a row in the *Read first* table of **every** code writer of the targets that use
   it, and a `capability-ux-*` pack also turns on their *Visible changes* part; a `designSystem` recorded in step 1
   feeds that part too. So after a new pack, or a refresh that recorded a `designSystem`, regenerate the writers of
@@ -88,11 +94,13 @@ Suggest `/stackfoundry:bug-hunt <target>` when new bug categories appeared. Do n
 
 ## Boundaries
 
-Writes only the pack, its rulebook, and in `targets.json` the targets' `packs` lists and the `designSystem` block of
-a UI target that had none, or had none of `docs`, `tokens`, `designSkill` and `notes` (asked in step 1); then the
-`CLAUDE.md` block row and the code-writer skills it affects. Never edits product code.
+Writes only the pack, its rulebook and its copies, and in `targets.json` the targets' `packs` lists and the
+`designSystem` block of a UI target that had none, or had none of `docs`, `tokens`, `designSkill` and `notes` (asked
+in step 1); then, for a new pack, the stackfoundry block of each instruction file `render-block --diff` lists
+(between its markers only), the index `.stackfoundry/rulebooks.md` (written or removed), and the
+code-writer skills it affects. Never edits product code.
 
 ## Tooling
 - `Agent` with `subagent_type: "stackfoundry:stack-researcher"`.
-- `Grep`/`Read` for the evidence, `Bash` for `stackfoundry manifest diff|record`, `change-targets`, `render-block`, `size-check`, `Write`/`Edit` for the files.
-- `AskUserQuestion` for conflicts, edited-file choices and a UI target's design question.
+- `Grep`/`Read` for the evidence, `Bash` for `stackfoundry manifest diff|record|forget`, `change-targets`, `render-block --diff|--write`, `size-check`, `Write`/`Edit` for the files.
+- `AskUserQuestion` for conflicts, edited-file choices, a new pack's block diff and a UI target's design question.

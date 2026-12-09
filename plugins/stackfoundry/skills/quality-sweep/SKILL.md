@@ -45,9 +45,14 @@ step is an existing skill; this one fixes their order, what runs in parallel and
      then its reviewers run in parallel).
    - `/stackfoundry:fix-tests <target> --review <report>` for WEAK, WRONG-ORACLE, BRITTLE and REDUNDANT verdicts,
      one fixer at a time; at most two fix → review loops. A PRODUCT-DEFECT stays red and joins step 3's report.
-3. **Hunt.** `/stackfoundry:bug-hunt <target> diff --into <report>` per code target, plus each specialist
-   `change-targets` named, read-only and in parallel, all merged into **one** `<docsRoot>/bug-reports/<date>-<slug>
-   -diff.md` (stable ids, ⬜ markers, the **Open** banner, its README row; `stackfoundry tracker check`).
+3. **Hunt.** First each touched target's `gate.build` and `gate.lint`, tests-only targets included, one target at a
+   time, before any hunt starts. Then `/stackfoundry:bug-hunt <target> diff --into <report> gate: <its result>` per
+   code target, plus each specialist `change-targets` named, briefed with `concurrency: read-only, do not build` and
+   `gate:` the results for its files' targets, read-only and in parallel (the 20-agent limit counts across them
+   all). Handed `gate:`, no hunt builds after its dispatch, so one target's build never runs while another's hunters
+   read. All
+   merged into **one** `<docsRoot>/bug-reports/<date>-<slug>-diff.md` (stable ids, ⬜ markers, the **Open** banner,
+   its README row; `stackfoundry tracker check`).
 4. **Fix** through `/stackfoundry:fix-loop --report <report> --rounds 2 --fix cheap`: every 🔴 and 🟡 and the cheap
    🔵, each confirmed against the code first, verified by `/stackfoundry:fix-verify`, and what the fixes changed
    reviewed and hunted again. What needs a decision stays open with a **Needs you:** line. The loop asks only
@@ -76,6 +81,7 @@ rules are `${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`. Tell every sub-age
 ## Tooling
 
 - `Skill` → each `stackfoundry:<skill>` named above, in the step order.
-- `Agent` only through those skills: read-only fan-outs in one message, builders one per message, waiting for each.
-- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker check`, the gate commands. `Edit` for fixes and
+- `Agent` through those skills, plus the specialists `change-targets` names in step 3, in the same batches: read-only fan-outs in batches of at most 20 per message, builders one per message, waiting for each.
+- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker check`, the gate commands (step 3's results handed
+  to each bug-hunt as `gate:`). `Edit` for fixes and
   marker-adjacent notes. `AskUserQuestion` for decisions and before stopping a service.

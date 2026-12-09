@@ -122,6 +122,17 @@ class RenderedCopyGuardTests(unittest.TestCase):
         self.assertIn("render-agent .stackfoundry/agents/web-bug-hunter.md", agent["permissionDecisionReason"])
         self.assertEqual(free, [None, None, None])  # the source, the repo's own rule, an assistant-only agent
 
+    def test_the_copy_check_holds_without_a_guards_file(self):
+        # C40: the check is built in, not a guards.json rule, so it holds with no guards.json and with an empty one.
+        for guards in (None, "{}"):
+            files = {".stackfoundry/rules/capability-web.md": RULE, ".claude/rules/capability-web.md": RULE}
+            if guards is not None:
+                files[".stackfoundry/guards.json"] = guards
+            with self.subTest(guards=guards), TempRepo(files) as root:
+                found = self.decide(root, root, ".claude/rules/capability-web.md")
+                self.assertEqual(found and found["permissionDecision"], "deny")
+                self.assertIsNone(self.decide(root, root, "src/app.py"))
+
 
 class PackFolderTests(unittest.TestCase):
     """P6: `pack check` takes a pack's folder."""

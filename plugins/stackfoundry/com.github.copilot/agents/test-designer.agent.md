@@ -88,3 +88,5 @@ The orchestrator persists the design; you return it.
 - Read, Grep, Glob: the sources, the code and the existing tests.
 - Bash: read-only only — `git diff` in diff mode, `stackfoundry select-tests --files <paths>` to see which suites
   cover the area.
+- `PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
+  `Bash` refuses to launch pwsh); `Bash` otherwise.

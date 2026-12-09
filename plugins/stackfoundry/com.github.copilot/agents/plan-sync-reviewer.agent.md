@@ -73,3 +73,6 @@ Ranked, each with the file and a concrete fix:
 `Bash` for read-only `git status`/`git diff`, `stackfoundry backlog`, `stackfoundry volatile-facts`,
 `stackfoundry change-targets` and `stackfoundry verify-plumbing`; `Grep`, `Glob` and `Read` for the plan, spec and instruction files. No `Edit` or `Write` in the
 grant.
+
+`PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
+`Bash` refuses to launch pwsh); `Bash` otherwise.

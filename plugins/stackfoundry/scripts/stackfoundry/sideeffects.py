@@ -4,7 +4,8 @@
 report). The state is the git status of every file, untracked ones included, plus the content hash of each file in
 the control plane (`.stackfoundry/**`, `.claude/**`, instruction files) and of each file git already lists as
 changed or untracked, so an edit to a file that was dirty or untracked before the run is caught too. Works without
-git (hashes only).
+git (hashes only); inside a git repo that git cannot read (it refuses the repo, or git is missing), it stops with
+exit 2 rather than compare hashes alone.
 
 Writes only its state file and removes it at `end`. The file is the user's own: inside the repo's git dir, or under
 `~/.stackfoundry/` without git. Never a shared temp folder, where another user could plant it first.
@@ -56,6 +57,11 @@ def _status(root: Path) -> dict[str, str]:
     try:
         out = run(["status", "--porcelain=v1", "-z", "--untracked-files=all"], root)
     except GitError:
+        if any(os.path.lexists(d / ".git") for d in (root.resolve(), *root.resolve().parents)):
+            # Inside a git repo (the profile may sit in a subfolder) that git refuses to read (dubious ownership, a
+            # broken index, git missing): hashes alone would miss an edit to any clean tracked file, so say so (exit 2)
+            # instead of reporting no changes.
+            raise
         return {}
     status, parts, i = {}, out.split("\0"), 0
     while i < len(parts):

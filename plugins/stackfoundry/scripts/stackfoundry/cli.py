@@ -255,25 +255,33 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")  # emoji markers on a Windows console
         except (AttributeError, ValueError):
             pass
+    try:
+        # LF even on Windows: rendered text printed here is compared with, or redirected into, LF files.
+        sys.stdout.reconfigure(newline="\n")
+    except (AttributeError, ValueError):
+        pass
     argv = sys.argv[1:] if argv is None else argv
     try:
         args = build().parse_args(argv)
     except SystemExit as exc:
         # As a PreToolUse hook, exit 2 would block every tool call. A guard that cannot parse its command line
         # has no opinion instead.
-        if argv[:1] == ["guard"] and exc.code not in (0, None):
+        checking = any(a == "--check" or a.startswith("--check=") for a in argv)
+        if argv[:1] == ["guard"] and not checking and exc.code not in (0, None):
             return 0
         raise
+    # The guard as a hook (no --check) answers 0 whatever happens: exit 2 would block every tool call.
+    hook = args.command == "guard" and not getattr(args, "check", False)
     try:
         return args.func(args)
     except (ProfileError, GitError, OSError, ValueError, RecursionError) as exc:
         # 2 = could not run (missing or malformed input). 1 means "ran and found something"; a crash must never
         # read as a verdict. ValueError covers JSON and Unicode decode errors; RecursionError, absurdly nested JSON.
         print(f"stackfoundry {args.command}: {exc}", file=sys.stderr)
-        return 2
+        return 0 if hook else 2
     except Exception as exc:  # noqa: BLE001 - a bug in a command must not read as "found something" (exit 1)
         print(f"stackfoundry {args.command}: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
-        return 0 if args.command == "guard" else 2
+        return 0 if hook else 2
 
 
 if __name__ == "__main__":

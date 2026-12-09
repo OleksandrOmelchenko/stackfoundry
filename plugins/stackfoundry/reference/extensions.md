@@ -120,4 +120,5 @@ by hand.
 | `stackfoundry extensions merge <file> [--resolved]` | three-way merge a full copy with the installed plugin |
 | `stackfoundry extensions forget <file>` | drop a full copy's base (after deleting the file) |
 
-Undo an extension by deleting its file (and, for a full copy, `extensions forget`).
+Undo an extension by deleting its file (and, for a full copy, its `<name>.merge.md` if there is one, before
+`extensions forget`).

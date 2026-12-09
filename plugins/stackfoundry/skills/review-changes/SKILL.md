@@ -1,7 +1,7 @@
 ---
 name: review-changes
 description: Review uncommitted work, unpushed commits or a GitHub PR with independent reviewer agents in fresh sessions, then verify every finding against the code. Use to review a change or a PR before committing or merging.
-argument-hint: "[unpushed | pr <number> | <paths>] [--into <report>]"
+argument-hint: "[unpushed | pr <number> | <paths>] [--into <report>] [gate: <result>]"
 ---
 
 # Review changes
@@ -48,6 +48,9 @@ after the report's highest, never reused, ⬜ OPEN markers, the **Open** banner 
 report merged into it rather than filed twice. A caller may name, with each path, the regions it changed (a function,
 a section); they go into every brief's `scope:` beside the file, since an uncommitted file's diff holds other work too.
 
+`gate: <result>` (from a calling skill such as fix-loop or quality-sweep): the `gate.build` and `gate.lint` results
+the caller already ran on this same tree, each command with its result. Step 5 then uses them instead of building.
+
 Untracked files never appear in `git diff`; new code is where the risk concentrates, so they are always listed.
 For a PR, reviewers need its head commit to read whole files: `git fetch origin pull/<n>/head` writes refs, so ask
 first, then reviewers read with `git show <sha>:<path>`; without it they review the diff alone, and the report
@@ -58,7 +61,7 @@ says so. Effort: the user's words win, else the repo's `defaultEffort` (`stackfo
 1. **Load.** No `targets.json` → "run `/stackfoundry:init`", stop.
 2. **Map.** `stackfoundry change-targets --files <the file list>`: the touched targets (tests-only marked), the
    specialists the content scan names, generated files (regenerate, never review), unmapped files.
-3. **Dispatch, all in one message:**
+3. **Dispatch:**
    - `stackfoundry:change-reviewer`, always: the general correctness pass over the whole file list.
    - A target whose `roles` (`targets.json`) leaves a role out gets no agent of that role from this step, and the
      report says so.
@@ -74,14 +77,20 @@ says so. Effort: the user's words win, else the repo's `defaultEffort` (`stackfo
      components or styles the diff changes,
      `stackfoundry:ui-craft-reviewer` (states, feedback, motion, themes, viewports, focus), scoped to those files.
      `materialized.ui-craft-reviewer` replaces it.
-   Brief each with `target`, `scope: files:` and `concurrency: read-only, do not build`. Nothing else. Split a large
-   diff by target or area: a reviewer handed everything reviews nothing properly.
+   Brief each with `target`, `scope: files:` and `concurrency: read-only, do not build`, plus `category:` and
+   `mode:` where the bullet above names them, and, when this skill was handed `gate:`, `gate:` that result for the
+   agent's target (the diff hunters rely on it instead of building). Never the author's intent. Split a large diff by target or area: a
+   reviewer handed everything reviews nothing properly. Past 20 agents, send them in batches of at most 20 per
+   message, the next batch as earlier ones return (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 4. **Deduplicate.** Keep the most specific statement of each finding and note who agreed; agreement between
    independent reviewers is signal.
 5. **Verify every finding before relaying it.** Check that the `file:line` says what the finding says; run each
    touched target's `gate.build` and `gate.lint` (meet the gate preconditions; ask before stopping anything you did
    not start), never a command that changes tracked files
-   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). Drop what the
+   (`${CLAUDE_PLUGIN_ROOT}/reference/read-only-gates.md`). **Given `gate:`**, run no build and no lint: use the
+   caller's result. Nothing here builds after step 3's dispatch then, since the caller's own agents may still be
+   testing that build. Every touched target the handed result does not cover (a tests-only one included) is
+   listed under Not covered as unbuilt and unlinted; it is never built here. Drop what the
    code refutes; downgrade what you could not check to 🟡 and say why.
 6. **Rank** across reviewers into one list, 🔴 → 🟡 → 🔵, each with `file:line`, the rule or failure, and a fix.
    **Judgment calls** (wide-blast-radius renames, "these look alike but change for different reasons", anything
@@ -106,9 +115,10 @@ Markers then flip through `/stackfoundry:fix-verify <target> --report <path>`.
 ## Tooling
 
 - `Bash`: `git diff`, `git ls-files --others --exclude-standard`, `gh pr view`/`gh pr diff`, `stackfoundry
-  change-targets`, the gate commands, `stackfoundry tracker check`.
+  change-targets`, the gate commands (none when given `gate:`), `stackfoundry tracker check`.
 - `Agent`: `subagent_type: "stackfoundry:change-reviewer"`, `"stackfoundry:bug-hunter"`,
-  `"stackfoundry:ui-craft-reviewer"` for UI diffs, and each specialist, all in one message. Their reports return to
+  `"stackfoundry:ui-craft-reviewer"` for UI diffs, and each specialist, in batches of at most 20 per message
+  (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Their reports return to
   you; relay one verified list, never a raw agent report.
 - `Read`/`Grep` to verify findings; `Write`/`Edit` for the report and its index row.
 - `AskUserQuestion` before fetching a PR head or stopping a service.

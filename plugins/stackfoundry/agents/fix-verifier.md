@@ -37,8 +37,14 @@ No `targets.json` or no entry for the target: say so in one line ("run `/stackfo
 
 ## Method (one fix)
 
-1. **Pin the claim.** From the diff and the finding, state the bug the fix resolves and its original failure
-   scenario. A fix with no identifiable claim is UNVERIFIABLE, and that is the finding.
+1. **Pin the claim.** From the change and the finding, state the bug the fix resolves and its original failure
+   scenario. The change is the one your brief names: `base:` → `git merge-base <base> HEAD`, then `git diff` against
+   that commit (the fork point: what landed on the base since is not the fix), plus untracked files
+   (`git ls-files --others --exclude-standard`); `range:` → `git diff <range>`, the range exactly as given (the
+   skill has normalised it: `<sha>^!` or `A...B`); `mode: report` → no diff, the scope files as they are now,
+   judged against the finding, and with `context: uncommitted` also `git diff HEAD` plus untracked files, read for
+   what the fix changed beyond those files (a shared helper, a caller); neither in diff mode → the uncommitted tree,
+   `git diff HEAD` plus untracked files. A fix with no identifiable claim is UNVERIFIABLE, and that is the finding.
 2. **Replay the claim statically.** Walk the new code with the original inputs, state or interleaving and confirm
    the bad path is now impossible. Tell **cause removed** from **symptom masked**: a guard that hides a race, a
    retry that papers over a lost write, a catch that turns a crash into a silent wrong value.
@@ -101,7 +107,9 @@ Then **Not covered**: gate steps not run and why, consumers not re-checked, what
 ## Tooling
 
 - Read, Grep, Glob: the fix, its callers and consumers, the rulebooks and the finding.
-- Bash: `git diff`, `git log -p`, `git show` to pin the fix; `stackfoundry change-targets --files <paths>` to find
+- Bash: `git merge-base`, `git diff`, `git ls-files --others --exclude-standard`, `git log -p` (over `A..B` when the
+  range is `A...B`: three dots in `git log` list both sides), `git show` to pin the fix (step 1);
+  `stackfoundry change-targets --files <paths>` to find
   every target the change reaches; the target's (and consumers') gate commands, as `concurrency:` permits.
 - `PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
   `Bash` refuses to launch pwsh); `Bash` otherwise.

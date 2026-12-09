@@ -33,12 +33,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import roles, shellwords
-from .globs import CASE_INSENSITIVE_FS, match
+from .globs import CASE_INSENSITIVE_FS, compile_glob, match
 from .profile import GUARDS
 
 # Claude Code's hook runs through `sh`, which Windows has only with Git Bash. A module constant, so a test can play
 # Windows on any host (patching os.name would break pathlib off Windows).
 ON_WINDOWS = os.name == "nt"
+# Bounds on what a guards.json below the project can make the hook do within its 10 s timeout (hooks.json): a larger
+# file counts as unreadable (warned about, reported by --check), a longer glob is skipped alone (--check reports it).
+# The project's own file and those above it are the owner's and are always read whole and matched in full, as is the
+# own file of each Claude Code worktree under WORKTREES (a checkout of the project, not a folder of it).
+MAX_GUARDS_BYTES = 256 * 1024
+MAX_GLOB_CHARS = 1024
+WORKTREES = (".claude", "worktrees")
 
 # The fallback for a command shellwords cannot split (unbalanced quotes): whole-string patterns.
 # A command can start after a separator, a parenthesis, whitespace or an opening quote (sh -c 'git push').
@@ -176,19 +183,40 @@ def normalize(event: dict, client: str, project: Path) -> Call | None:
 # --- deciding ------------------------------------------------------------------------------------------------------
 
 def _absolute(raw: str, base: Path) -> Path:
-    p = Path(raw)
+    p = Path(_win_plain(raw))
     return Path(os.path.normpath(p if p.is_absolute() else base / p))
 
 
-def _chain(start: Path, project: Path) -> list[tuple[Path, dict]]:
-    """Every guards.json that governs `start`, nearest first: each folder at or above it that holds one, plus the
-    project root's. A file that does not load, or is empty, is skipped, so it can never switch the others off."""
-    chain = []
-    for r in _roots(start, project):
-        guards = _load(r)
-        if guards:
-            chain.append((r, guards))
-    return chain
+# On Windows a name ending in dots or spaces, or naming a data stream (`x.g.cs::$DATA`, `x.g.cs:s`), is created as
+# the plain name, so it must meet the globs as that name.
+_WIN_STREAM = re.compile(r"(?<=[^\\/:]):[^\\/]*$")
+
+
+_PS_PROVIDER = re.compile(r"^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::", re.I)
+
+
+def _win_plain(raw: str) -> str:
+    if not ON_WINDOWS:
+        return raw
+    raw = _PS_PROVIDER.sub("", raw)  # PowerShell's `FileSystem::` provider prefix names the same path
+    if raw[:4] in (r"\??" + "\\", "/??/"):  # the NT object-manager prefix names the same file as \\?\
+        raw = r"\\?" + "\\" + raw[4:]
+    # `\\?\C:\x` is `C:\x`, and `\\?\UNC\host\share` is `\\host\share`: resolve() keeps the prefix, so a path spelled
+    # with it would relate to nothing.
+    if raw[:4] in ("\\\\?\\", "//?/") and re.match(r"[A-Za-z]:([\\/]|$)", raw[4:]):
+        raw = raw[4:]
+    elif raw[:4] in ("\\\\?\\", "//?/") and raw[4:8].upper() in ("UNC\\", "UNC/"):
+        raw = "\\\\" + raw[8:]
+    drive, rest = os.path.splitdrive(raw)
+    rest = _WIN_STREAM.sub("", rest)
+    parts = re.split(r"([\\/])", rest)
+    return drive + "".join(p if p in ("\\", "/", ".", "..") else p.rstrip(". ") or p for p in parts)
+
+
+def _list(value: object) -> list:
+    """A guards.json value that must be a list; any other shape counts as absent, so one bad value in one file
+    cannot crash the verdict and lift every rule (guard --check reports it)."""
+    return value if isinstance(value, list) else []
 
 
 def _roots(start: Path, project: Path) -> list[Path]:
@@ -208,13 +236,15 @@ def _unreadable_warning(event: dict, start: Path, project: Path) -> str | None:
     fresh = []
     for root in _roots(start, project):
         path = root / GUARDS
-        if _load(root) is not None:
+        if _load(root, project) is not None:
             continue
         try:
             stamp = f"{event.get('session_id', '')}|{path}|{path.stat().st_mtime_ns}"
         except OSError:
             continue
-        marker = Path(tempfile.gettempdir()) / f"stackfoundry-guard-warned-{hashlib.sha256(stamp.encode()).hexdigest()[:16]}"
+        # surrogatepass: a POSIX path name that is not UTF-8 arrives with surrogates and must not raise here.
+        digest = hashlib.sha256(stamp.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        marker = Path(tempfile.gettempdir()) / f"stackfoundry-guard-warned-{digest}"
         if os.path.lexists(marker):  # a dangling symlink counts; Windows has no O_NOFOLLOW and follows it
             continue
         try:
@@ -237,22 +267,104 @@ def _same(a: Path, b: Path) -> bool:
         return False
 
 
-def _load(root: Path) -> dict | None:
+_LOADED: dict[str, dict | None] = {}  # one hook call per process; verdict() empties it for in-process callers
+
+
+def _load(root: Path, project: Path | None = None) -> dict | None:
+    key = os.path.normcase(str(root))
+    if key not in _LOADED:
+        _LOADED[key] = _read_guards(root / GUARDS, capped=project is not None and _below(root, project))
+    return _LOADED[key]
+
+
+def _below(root: Path, project: Path) -> bool:
+    """Whether a guards.json folder lies strictly inside the project, where the caps apply. Judged on resolved paths,
+    so a project or file spelled through a link cannot make a folder above or beside the project look deeper (the
+    project's own file, those above it and those beside it, such as a sibling worktree, are matched in full). A Claude
+    Code worktree's own folder (`.claude/worktrees/<name>`) is a checkout of the project, so its file is matched in
+    full too: recognised by its parent folder being the project's `.claude/worktrees`, whatever the spelling of the
+    project or the path, by its resolved path, and as the folder an entry of `.claude/worktrees` links to, so a
+    worktree folder that is a link keeps it however its files are reached. A file nested deeper in the worktree is
+    capped like any nested file. A folder whose resolved path runs through `.git` (a tool's worktree store) is matched
+    in full as well, as HEAD did: `--check` does not walk `.git`, so it could not report the cap."""
     try:
-        data = json.loads((root / GUARDS).read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+        r, top = os.path.normcase(str(root.resolve())), os.path.normcase(str(project.resolve()))
+        if r == top or os.path.commonpath([r, top]) != top:
+            return False
+        parts = Path(os.path.relpath(r, top)).parts
+        if ".git" in (_fold(p) for p in parts) or _worktree_root(parts):
+            return False
+        worktrees = project.joinpath(*WORKTREES)
+        if _key(root.parent.resolve()) == _key(worktrees.resolve()):
+            return False
+        return not _a_worktree_links_to(worktrees, _fold(r))
+    except (OSError, RuntimeError, ValueError):  # a link loop, another drive: cannot tell, so match it in full
+        return False
+
+
+def _a_worktree_links_to(worktrees: Path, real: str) -> bool:
+    """Whether an entry of `.claude/worktrees` resolves to this folder (one folder listed, no walk)."""
+    try:
+        with os.scandir(worktrees) as entries:
+            return any(_key(Path(e.path).resolve()) == real for e in entries)
+    except OSError:
+        return False
+
+
+def _fold(text: str) -> str:
+    return text.casefold() if CASE_INSENSITIVE_FS else text
+
+
+def _key(path: Path) -> str:
+    """A resolved folder's identity for comparison: normcase, and case-folded where the file system ignores case."""
+    return _fold(os.path.normcase(str(path)))
+
+
+def _worktree_root(parts: tuple[str, ...] | list[str]) -> bool:
+    """Whether a folder, as parts relative to the project, is a Claude Code worktree's own folder."""
+    return len(parts) == 3 and tuple(_fold(p) for p in parts[:2]) == WORKTREES
+
+
+def _read_guards(path: Path, capped: bool = True) -> dict | None:
+    try:
+        if capped and path.stat().st_size > MAX_GUARDS_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError):  # absurdly nested JSON counts as unreadable, so it is reported
         return None
     return data if isinstance(data, dict) else None
+
+
+def _outermost_first(roots: list[Path]) -> list[Path]:
+    """Each folder once, the outermost first: a file can only be planted below the repo's own, so the repo's rules
+    are matched before anything deeper can spend the hook's time."""
+    seen: dict[str, Path] = {}
+    for r in roots:
+        seen.setdefault(os.path.normcase(os.path.abspath(r)), r)
+    return sorted(seen.values(), key=_depth)
+
+
+def _depth(folder: Path) -> int:
+    return len(Path(os.path.abspath(folder)).parts)
 
 
 STRICTNESS = {"allow": 0, "ask": 1, "deny": 2}
 
 
 def verdict(call: Call, project: Path) -> tuple[str, str] | None:
-    """(deny | ask, reason) or None: the repo's guards.json rules and the role rules (roles.py), strictest first."""
-    found = [v for v in (_guards_verdict(call, project),
-                         roles.verdict(call.kind, call.paths, call.command, call.shell, call.base, project,
-                                       call.agent)) if v]
+    """(deny | ask, reason) or None: the repo's guards.json rules and the role rules (roles.py), strictest first.
+    Each source is asked on its own, so one that fails cannot discard the other's answer."""
+    _LOADED.clear()
+    found = []
+    for source in (lambda: _guards_verdict(call, project),
+                   lambda: roles.verdict(call.kind, call.paths, call.command, call.shell, call.base, project,
+                                         call.agent)):
+        try:
+            v = source()
+        except Exception:  # noqa: BLE001 - fail open per source, never drop the other source's verdict
+            v = None
+        if v:
+            found.append(v)
     return max(found, key=lambda v: STRICTNESS[v[0]]) if found else None
 
 
@@ -261,32 +373,73 @@ def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
     root, plus the project's, applies at once and the strictest answer wins: a nested file can add rules, never
     lift the ones above it."""
     if call.kind == "edit":
+        # Every governing file once, the outermost first, across every path of the call (an apply_patch can carry
+        # several); a deny returns at once. Files are loaded once per call and capped in size, globs in length, so
+        # a deeper file's globs cannot delay the outer files' deny.
+        targets: dict[str, list[Path]] = {}
+        roots: list[Path] = []
         for raw in call.paths:
             target = _absolute(raw, call.base)
-            for root, guards in _chain(target.parent, project):
+            for root in _roots(target.parent, project):
+                roots.append(root)
+                targets.setdefault(os.path.normcase(os.path.abspath(root)), []).append(target)
+        for root in _outermost_first(roots):
+            guards = _load(root, project)
+            if not guards:
+                continue
+            glob_cap = MAX_GLOB_CHARS if _below(root, project) else None
+            for target in targets[os.path.normcase(os.path.abspath(root))]:
                 rel = _relative(str(target), root)
                 if rel is None:
                     continue
-                for g in guards.get("generated", []):
-                    if isinstance(g, dict) and isinstance(g.get("glob"), str) and match(rel, g["glob"], CASE_INSENSITIVE_FS):
+                for g in _list(guards.get("generated")):
+                    if not (isinstance(g, dict) and isinstance(g.get("glob"), str)) or \
+                            (glob_cap is not None and len(g["glob"]) > glob_cap):
+                        continue
+                    try:
+                        hit = match(rel, g["glob"], CASE_INSENSITIVE_FS)
+                    except Exception:  # noqa: BLE001 - a glob that does not compile is skipped alone (--check says so)
+                        continue
+                    if hit:
                         how = g.get("regenerate") or "regenerate it from its source"
                         return "deny", f"{rel} is generated ({g['glob']}); never hand-edit it. {how}."
                 copy = _rendered_copy(root, rel)
                 if copy:
                     return "deny", copy
+        # The copy check is built in, not a guards.json rule: it holds in a project with no guards.json, or an empty
+        # one, too.
+        for raw in call.paths:
+            rel = _relative(str(_absolute(raw, call.base)), project)
+            copy = _rendered_copy(project, rel) if rel else None
+            if copy:
+                return "deny", copy
         return None
 
     cmd = call.command
     best: tuple[str, str] | None = None
     git_best: tuple[str, str] | None = None
-    for _root, guards in _chain(Path(os.path.normpath(call.base)), project):
-        for c in guards.get("commands", []):
-            if not isinstance(c, dict) or (c.get("tools") and call.shell not in c["tools"]):
+    # The outermost file first, and a deny returns at once: the standard library cannot interrupt a running match,
+    # so a slow pattern in a deeper file could run the hook into its timeout, and the call would then go through with
+    # the outer deny unread.
+    for root in _outermost_first(_roots(Path(os.path.normpath(call.base)), project)):
+        guards = _load(root, project)
+        if not guards:
+            continue
+        for c in _list(guards.get("commands")):
+            if not isinstance(c, dict):
+                continue
+            tools = c.get("tools")
+            if isinstance(tools, str):
+                tools = [tools]
+            # A filter is kept only when it is a list of known shell labels; any other value is ignored, so the rule
+            # applies to every shell (fail-closed: "Bash,PowerShell" or "" must not switch the rule off).
+            valid = isinstance(tools, list) and tools and all(isinstance(t, str) and t in SHELL_LABELS for t in tools)
+            if valid and call.shell not in tools:
                 continue
             try:
                 if not re.search(c["pattern"], cmd):
                     continue
-            except (re.error, TypeError, KeyError):
+            except Exception:  # noqa: BLE001 - re also raises OverflowError, RecursionError: skip this rule alone
                 continue
             # The guard only ever denies or asks: a rule cannot use it to pre-approve a command.
             decision = c.get("decision", "deny")
@@ -297,12 +450,19 @@ def _guards_verdict(call: Call, project: Path) -> tuple[str, str] | None:
                 # is rephrased rather than worked around.
                 reason = c.get("reason", "blocked by the repo's guards.json")
                 best = decision, f"{reason} (the rule matched the command text, quoted parts included)"
+            if decision == "ask" and tools not in (None, []) and not valid:
+                continue  # an ignored filter widens the rule; it must not also hide a deny below it in the file
             break  # the first matching rule of each file speaks for that file
-        git = guards.get("git") or {}
+        if best and best[0] == "deny":
+            return best
+        git = guards.get("git")
+        git = git if isinstance(git, dict) else {}
         policy = git.get("writes", "allow")
         if policy in ("ask", "deny") and (git_best is None or STRICTNESS[policy] > STRICTNESS[git_best[0]]):
             git_best = policy, git.get(
                 "reason", "git and GitHub writes are the user's call in this repo; run one only when asked for it")
+            if policy == "deny" and _git_or_gh_write(cmd, call.shell):
+                return git_best
     if git_best and (best is None or STRICTNESS[git_best[0]] > STRICTNESS[best[0]]) \
             and _git_or_gh_write(cmd, call.shell):
         return git_best
@@ -347,6 +507,7 @@ def _git_or_gh_write(cmd: str, shell: str) -> bool:
 def _relative(raw: str | None, project: Path) -> str | None:
     if not raw:
         return None
+    raw = _win_plain(raw)
     p = Path(raw)
     if not p.is_absolute():
         return os.path.normpath(raw).replace("\\", "/")
@@ -398,8 +559,9 @@ def decide(event: dict, project: Path, client: str | None = None) -> str | None:
     return out
 
 
-def check_file(path: Path) -> list[str]:
-    """Problems that would make the hook silently ignore a rule (it fails open on them)."""
+def check_file(path: Path, nested: bool = True) -> list[str]:
+    """Problems that would make the hook silently ignore a rule (it fails open on them). Whether a pattern can
+    backtrack for long is not checked: configure-guards tells authors not to nest repeats."""
     duplicates: list[str] = []
 
     def pairs(items: list[tuple[str, object]]) -> dict:
@@ -411,10 +573,12 @@ def check_file(path: Path) -> list[str]:
         return dict(items)
 
     try:
+        if nested and path.stat().st_size > MAX_GUARDS_BYTES:
+            return [f"{path}: larger than {MAX_GUARDS_BYTES} bytes (MAX_GUARDS_BYTES); the hook ignores the whole file"]
         data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=pairs)
     except FileNotFoundError:
         return [f"{path}: not found"]
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         return [f"{path}: invalid JSON ({exc}); the hook ignores the whole file"]
     if not isinstance(data, dict):
         return [f"{path}: the top level must be an object; the hook ignores the whole file"]
@@ -423,27 +587,94 @@ def check_file(path: Path) -> list[str]:
     problems = [f"key {k!r} appears more than once; only the last one counts" for k in dict.fromkeys(duplicates)]
     if data.get("schemaVersion") != 1:
         problems.append("schemaVersion must be 1")
-    for i, g in enumerate(data.get("generated", [])):
+    for key in ("generated", "commands"):
+        if key in data and not isinstance(data[key], list):
+            problems.append(f"{key} must be a list; the hook ignores it")
+    for i, g in enumerate(_list(data.get("generated"))):
         if not isinstance(g, dict) or not isinstance(g.get("glob"), str):
             problems.append(f"generated[{i}]: needs a 'glob'")
-    for i, c in enumerate(data.get("commands", [])):
+            continue
+        if nested and len(g["glob"]) > MAX_GLOB_CHARS:
+            problems.append(f"generated[{i}]: glob longer than {MAX_GLOB_CHARS} characters (MAX_GLOB_CHARS); the hook "
+                            "skips it")
+            continue
+        try:
+            compile_glob(g["glob"], CASE_INSENSITIVE_FS)
+        except Exception as exc:  # noqa: BLE001 - whatever re raises, the hook skips this glob
+            problems.append(f"generated[{i}]: glob does not compile ({exc}); the hook skips it")
+    for i, c in enumerate(_list(data.get("commands"))):
         if not isinstance(c, dict) or not isinstance(c.get("pattern"), str):
             problems.append(f"commands[{i}]: needs a 'pattern'")
             continue
         try:
             re.compile(c["pattern"])
-        except re.error as exc:
-            problems.append(f"commands[{i}]: pattern does not compile ({exc}); the hook skips it")
+        except Exception as exc:  # noqa: BLE001 - re.error, OverflowError, RecursionError: the hook skips the rule
+            problems.append(f"commands[{i}]: pattern does not compile ({type(exc).__name__}: {exc}); the hook skips "
+                            "it")
         if c.get("decision", "deny") not in ("deny", "ask"):
             problems.append(f"commands[{i}]: decision must be deny or ask")
         if not c.get("reason"):
             problems.append(f"commands[{i}]: give a reason that says what to do instead")
-        if any(t not in SHELL_LABELS for t in c.get("tools", [])):
-            problems.append(f"commands[{i}]: tools may only be Bash and PowerShell")
-    writes = (data.get("git") or {}).get("writes", "allow")
-    if writes not in ("allow", "ask", "deny"):
+        tools = c.get("tools", [])
+        if not isinstance(tools, list) or any(not isinstance(t, str) or t not in SHELL_LABELS for t in tools):
+            problems.append(f"commands[{i}]: tools must be a list of Bash and PowerShell")
+    git = data.get("git", {})
+    if not isinstance(git, dict):
+        problems.append("git must be an object; the hook ignores it")
+    elif git.get("writes", "allow") not in ("allow", "ask", "deny"):
         problems.append("git.writes must be allow, ask or deny")
     return problems
+
+
+def _linked_guards(root: Path, fold) -> list[str]:
+    """Nested guards.json files the walk does not reach because a folder on the way is a link or junction: the hook
+    follows links. --check looks one level into each linked folder, and walks one in full only when its real folder
+    lies strictly inside the project, where the caps apply: there the walk is bounded by the project, and a folder seen
+    before (by its resolved path) is not walked again, so a link loop ends. A link to the user's home folder or to a
+    parent is never walked."""
+    from .fsutil import is_link
+    found: set[str] = set()
+    seen: set[str] = set()
+    try:
+        top = _key(root.resolve())
+    except (OSError, RuntimeError):
+        top = _key(Path(os.path.abspath(root)))
+
+    def rel(path: Path) -> str:
+        return os.path.relpath(path, root).replace("\\", "/")
+
+    def inside(path: Path) -> str | None:
+        try:
+            real = _key(path.resolve())
+            return real if real != top and os.path.commonpath([real, top]) == top else None
+        except (OSError, RuntimeError, ValueError):
+            return None
+
+    def walk(start: Path, linked: bool) -> None:
+        for dirpath, dirnames, _files in os.walk(start):
+            here_dir = Path(dirpath)
+            if linked:
+                real = _key(Path(os.path.realpath(dirpath)))
+                if real in seen:
+                    dirnames[:] = []
+                    continue
+                seen.add(real)
+                if (here_dir / GUARDS).is_file():
+                    found.add(rel(here_dir / GUARDS))
+            dirnames[:] = [d for d in dirnames if d != ".git"]
+            for d in list(dirnames):
+                here = here_dir / d
+                if not is_link(here):
+                    continue
+                dirnames.remove(d)
+                for c in [here / GUARDS] + ([here / GUARDS.name] if fold(d) == fold(GUARDS.parent.name) else []):
+                    if c.is_file():
+                        found.add(rel(c))
+                if inside(here):
+                    walk(here, True)
+
+    walk(root, False)
+    return sorted(found)
 
 
 def _project_dir(event: dict) -> Path:
@@ -454,10 +685,25 @@ def _project_dir(event: dict) -> Path:
 
 def main(args) -> int:
     if getattr(args, "check", False):
+        from .fsutil import walk_files
         root = Path(args.root or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-        problems = check_file(root / GUARDS)
-        for p in problems:
-            print(f"guards.json: {p}")
+        # The root's file, then every nested one: a nested file governs its folder as the root's governs all.
+        own = GUARDS.as_posix()
+        # Only `.git` is skipped: the hook applies a guards.json in any folder (a build or vendor folder included),
+        # and finds it under any case where the file system ignores case, so the check looks wherever the hook does.
+        fold = (lambda t: t.casefold()) if CASE_INSENSITIVE_FS else (lambda t: t)  # noqa: E731
+        suffix = fold("/" + own)
+        nested = sorted(rel for rel in walk_files(root, prune=lambda d: d == ".git")
+                        if fold(rel).endswith(suffix) and fold(rel) != fold(own))
+        nested += _linked_guards(root, fold)
+        problems: list[str] = []
+        for rel in [own, *nested]:
+            # Capped exactly where the hook caps it: the folder holding `.stackfoundry/guards.json`, judged by `_below`.
+            found = check_file(root / rel, nested=_below((root / rel).parent.parent, root))
+            problems += found
+            label = "guards.json" if rel == own else rel
+            for p in found:
+                print(f"{label}: {p}")
         print("guards.json: ok" if not problems else f"guards.json: {len(problems)} problem(s)")
         if ON_WINDOWS and not shutil.which("sh"):
             # Claude Code's hook runs `sh "<root>/scripts/stackfoundry.sh" guard`; without Git Bash that fails and,
@@ -478,5 +724,13 @@ def main(args) -> int:
     except Exception:  # noqa: BLE001 - fail open, never wedge the session
         out = json.dumps({"permission": "allow"}) if client == "cursor" else None
     if out:
-        print(out)
+        try:
+            print(out, flush=True)
+        except OSError:
+            # The reader closed its end. Point stdout at devnull, so Python's flush at exit cannot fail too (exit 120);
+            # the hook must exit 0.
+            try:
+                os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            except (OSError, ValueError):
+                pass
     return 0

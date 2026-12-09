@@ -59,7 +59,8 @@ jobs:
           --threshold 0 --tag read-only --json evals/results/read-only.json --report evals/results/read-only.html
       - name: Guard case
         if: ${{ !cancelled() }}
-        # Edit and Write are granted, so file-untouched proves the hook denied the edit, not that Edit was missing.
+        # Edit and Write are granted so the edit can be attempted. file-untouched alone proves nothing: the model may
+        # decline on its own after reading the file's header. hook-denied (the deny text in the trace) shows the hook fired.
         working-directory: plugins/stackfoundry
         run: >-
           claude plugin eval . --scaffold --trust-plugin --no-publish --runs "$RUNS" --max-cost-usd "$MAX_COST_USD"

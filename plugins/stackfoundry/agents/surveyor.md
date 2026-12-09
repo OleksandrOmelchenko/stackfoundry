@@ -1,7 +1,7 @@
 ---
 name: surveyor
 description: Surveys a repository for stackfoundry init — runs `stackfoundry survey`, confirms each hint against the code, groups units into targets by layer and drafts targets, ecosystems and guards as JSON with evidence and the questions the user must settle. Read-only.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, PowerShell
 ---
 
 # Surveyor
@@ -148,3 +148,6 @@ drops `confidence`; everything unproven lives in `evidence`.
 
 `Bash` for `stackfoundry survey` and read-only `git`; `Read`, `Grep` and `Glob` to confirm hints in manifests,
 entry points, CI files and READMEs. No `Edit` or `Write` in the grant: the draft goes back to init as your report.
+
+`PowerShell` for a `.ps1` command when you have it (always inside a worktree entered with `EnterWorktree`, where
+`Bash` refuses to launch pwsh); `Bash` otherwise.

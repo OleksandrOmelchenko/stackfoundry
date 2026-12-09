@@ -66,7 +66,8 @@ answered, and a question left over goes in the report as not asked.
 - Profile JSON: edit in place (show the diff). Target profiles: their prose in place; when a target's `packs`,
   `gate`, `tests` or `localUrl` changed, `stackfoundry render-target <target> --diff`, then `--write` (the Stack and
   Gate sections are never edited by hand).
-- New and refreshed packs: `/stackfoundry:research-stack` for each, dispatched in one message when there are several,
+- New and refreshed packs: `/stackfoundry:research-stack` for each, dispatched together when there are several, at
+  most 20 per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`),
   each told that sync regenerates the code writers (it skips its own writer step).
 - **Code writers, after the packs are written.** A target whose `packs`, `gate`, `localUrl`, `webUi` or
   `designSystem` changed in this run, or a change to `generated` (its regenerate hints), feeds the code-writer skills
