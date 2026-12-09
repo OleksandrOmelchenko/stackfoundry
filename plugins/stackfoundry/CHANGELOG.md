@@ -6,6 +6,8 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
 ### Added
 
 - **A repo can set the guard's role rules.** The project's own `.stackfoundry/guards.json` takes an optional `roles`
