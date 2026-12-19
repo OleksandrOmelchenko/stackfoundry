@@ -6,6 +6,21 @@ A release tag is `stackfoundry--v<version>` (see `docs/release.md` in the reposi
 
 ## [Unreleased]
 
+### Added
+
+- **`stackfoundry tracker next-id`, `mark` and `sync`** do the bookkeeping of bug reports, threat models and test
+  designs that skills did by hand: the next id never used, an item's marker, the **Open** banner and the README
+  row's open ids. `mark` and `sync` show the change and write it only with `--write`; statuses are words (`fixed`,
+  `flagged`), so no emoji passes through a shell. Severity, findings, verdicts and reasons stay with the model.
+- `skill-agent-author` says when a step should be a script or a template and when it must stay with the model, and
+  where such a file goes. `skill-agent-verifier` has a flag-only `by-hand` category for steps on the wrong side.
+
+### Changed
+
+- `bug-hunt`, `review-changes`, `security-review-target`, `threat-model`, `debug`, `fix-tests`, `fix-verify`,
+  `write-tests`, `review-tests`, `design-tests`, `quality-sweep` and the docs-reconciler agent use those commands
+  instead of editing markers, banners and rows by hand. Who may flip a marker is unchanged.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added

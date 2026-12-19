@@ -47,9 +47,11 @@ code. Living-doc rules: `.stackfoundry/rules/documentation.md` (path + symbol, n
    threat. Effort (the user's words, else the repo's `defaultEffort`, `stackfoundry config defaultEffort`):
    thorough → three votes, the gap stands on two. Challenges and votes go at most 20 per message, the next batch
    sent as earlier ones return (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
-5. **Write** the model (below), run `stackfoundry tracker check <file>` and fix until clean, and add or refresh its
-   row in `<docsRoot>/security/README.md` (create it from
-   `${CLAUDE_PLUGIN_ROOT}/reference/trackers/security-README.md` if absent).
+5. **Write** the model (below), numbering new gaps from `stackfoundry tracker next-id --prefix T <file>` when the
+   model exists (else from `T1`). Add its row to `<docsRoot>/security/README.md` when it has none (create the README
+   from `${CLAUDE_PLUGIN_ROOT}/reference/trackers/security-README.md` if absent), then
+   `stackfoundry tracker sync <file> --write` fills the **Open** banner and the row's open ids; fix what it still
+   reports.
 6. **Report** in chat: the path, the open gaps by severity, and the routes: gaps to check in code →
    `/stackfoundry:security-review-target <target>`; gaps that need a design (a new control, a changed flow) →
    `/stackfoundry:plan-feature`.
@@ -99,5 +101,5 @@ Gap ids use the prefix `T` and are never reused; markers follow the bug-report t
   `"stackfoundry:security-reviewer"`: one in threat-model mode, then the gap challenges in batches of at most 20
   per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Grep`/`Glob` for the profiles, rulebooks and prior findings; `Write`/`Edit` for the model and the README.
-- `Bash`: `stackfoundry tracker check`.
+- `Bash`: `stackfoundry tracker next-id`, `stackfoundry tracker sync --write`.
 - `AskUserQuestion` when exposure or stakes are missing, and for risk acceptance.

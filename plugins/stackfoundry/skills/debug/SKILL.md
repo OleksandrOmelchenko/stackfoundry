@@ -54,8 +54,9 @@ run). Ask only for what is missing and needed: the exact command, or when it las
    the user's behalf). `git bisect start <bad> <good>`, `git bisect run <command>`, read the first bad commit, and
    **always** `git bisect reset`. Hand the commit back to the debugger if it changes the picture.
 7. **Record** the finding, ⬜ OPEN, in `<docsRoot>/bug-reports/<date>-<slug>-debug.md` (or the matching open
-   finding, keeping its id): `file:line` of the cause, category, the reproduction as the failure, the fix. Run
-   `stackfoundry tracker check <file>`; add its README row.
+   finding, keeping its id; a new one in an existing report takes `stackfoundry tracker next-id --prefix <its
+   prefix> <file>`): `file:line` of the cause, category, the reproduction as the failure, the fix. Add its README
+   row, then `stackfoundry tracker sync <file> --write` fills the **Open** banner and the row's open ids.
 8. **Propose and apply.** Show the root cause, the evidence and the fix; ask. Only on yes: apply it (generated files
    are regenerated the way `guards.json` says, never hand-edited), re-run the reproduction, then the target's
    `gate`.
@@ -72,7 +73,8 @@ run). Ask only for what is missing and needed: the exact command, or when it las
 ## Tooling
 
 - `Bash`: `stackfoundry change-targets`, `stackfoundry backlog`, the reproduction and gate commands, `git log`/
-  `git show`/`git diff`, `git bisect` (with the user's yes), `stackfoundry tracker check`.
+  `git show`/`git diff`, `git bisect` (with the user's yes), `stackfoundry tracker next-id`,
+  `stackfoundry tracker sync --write`.
 - `Agent` with `subagent_type: "stackfoundry:debugger"`, one per suspected target in batches of at most 20 per
   message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`); a target with
   `materialized.debugger` in `targets.json` gets that repo agent instead (`subagent_type` is its bare name).

@@ -83,11 +83,12 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
    verdict that holds wins.
 6. **Report** one list ranked worst-first (REGRESSION / NEW-BUG → INCOMPLETE → NO-TEST → UNVERIFIABLE →
    CONFIRMED), each with `file:line`, the claim and the scenario, then "what to fix before commit".
-7. **Align the bug report.** For every fix mapped to a finding (always in `--report` mode): CONFIRMED → ✅ FIXED ·
-   INCOMPLETE → ⚠️ PARTIAL with the remainder spelled out · REGRESSION / NEW-BUG → ⬜ OPEN with the new failure ·
-   UNVERIFIABLE → unchanged, with a note · NO-TEST → ✅ FIXED plus a note that no test pins it. Refresh the **Open**
-   banner (open ids by severity, or `none`; convert a tally banner on first touch), run `stackfoundry tracker check
-   <file>`, and refresh the README row's state word (open / partial / closed) and open ids. In `--report` mode,
+7. **Align the bug report.** For every fix mapped to a finding (always in `--report` mode), run
+   `stackfoundry tracker mark <file> <id> <status> --write`, which sets the marker, the **Open** banner and the README
+   row's open ids together: CONFIRMED → `fixed` · INCOMPLETE → `partial`, the remainder spelled out in the finding's
+   body · REGRESSION / NEW-BUG → `open`, with the new failure in the body · UNVERIFIABLE → unchanged, with a note ·
+   NO-TEST → `fixed` plus a note that no test pins it. It closes the README row's state word when nothing is open;
+   open or partial is yours to set. In `--report` mode,
    also report every pre-existing marker the code contradicts.
 8. **Close NO-TEST gaps** if the user wants: `/stackfoundry:design-tests <target> --report <bug report> <id>`
    (the expected value is the finding's own failure), then `/stackfoundry:write-tests <target> --design <doc>`
@@ -102,10 +103,10 @@ Exactly one per fix: **CONFIRMED** · **INCOMPLETE** (misses cases) · **REGRESS
 ## Tooling
 
 - `Bash`: `stackfoundry change-targets`, `stackfoundry select-tests`, `git diff`/`git log`/`git show`/`git status`, the gate
-  commands (only the tests the caller's `gate:` did not run, when given), `stackfoundry tracker check`.
+  commands (only the tests the caller's `gate:` did not run, when given), `stackfoundry tracker mark --write`.
 - `Agent` with `subagent_type: "stackfoundry:fix-verifier"` or `"stackfoundry:web-fix-verifier"`, one per fix,
   then the second votes, each in batches of at most 20 per message
   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
-- `Read`/`Grep` for claims and reports; `Edit` for markers, the banner and the index row.
+- `Read`/`Grep` for claims and reports; `Edit` for a finding's notes and the index row's state word.
 - `Skill` → `stackfoundry:design-tests`, `stackfoundry:write-tests`, `stackfoundry:review-tests` for NO-TEST gaps.
 - `AskUserQuestion` before stopping a service or starting the app for a live repro.

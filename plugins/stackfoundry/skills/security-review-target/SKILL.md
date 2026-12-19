@@ -73,10 +73,10 @@ tree, known-vulnerable dependencies). Findings that survive refutation go into a
    from the stated exposure? is a control elsewhere already stopping it?) and answer HOLDS or REFUTED with
    evidence. Thorough: three votes, survives on two. Votes are batched as in step 5.
 7. **Persist** `<docsRoot>/bug-reports/<date>-<target>-security.md` from the template: a header stating
-   **exposure and stakes**, the **Open** banner, findings 🔴 → 🟡 → 🔵 with ids (prefix `S`, never reused, a
-   re-found finding keeps its id), each with the attacker's concrete path, the impact on the stakes, and the fix;
-   🟢 controls that held; Not covered. Secrets are **redacted** to their first four characters and location. Run
-   `stackfoundry tracker check <file>`; add its README row.
+   **exposure and stakes**, findings 🔴 → 🟡 → 🔵 with ids (prefix `S`, never reused: `stackfoundry tracker next-id
+   --prefix S "<docsRoot>/bug-reports/*-<target>-*.md"`; a re-found finding keeps its id), each with the attacker's concrete path, the impact on the stakes, and the fix;
+   🟢 controls that held; Not covered. Secrets are **redacted** to their first four characters and location. Add
+   its README row, then `stackfoundry tracker sync <file> --write` fills the **Open** banner and the row's open ids.
 8. **Route.** A gap that needs design work → `/stackfoundry:plan-feature`; a missing control in the model →
    `/stackfoundry:threat-model <target>`; landed fixes → `/stackfoundry:fix-verify <target> --report <path>`.
 
@@ -91,7 +91,7 @@ tree, known-vulnerable dependencies). Findings that survive refutation go into a
 ## Tooling
 
 - `Bash`: `stackfoundry change-targets`, `git grep`, `git log -p -G` (thorough), the ecosystems' vulnerability
-  `discover` commands, `stackfoundry tracker check`, `date`.
+  `discover` commands, `stackfoundry tracker next-id`, `stackfoundry tracker sync --write`, `date`.
 - `Agent` with `subagent_type: "stackfoundry:web-researcher"` for the advisories (step 4), then
   `"stackfoundry:security-reviewer"`: one per boundary, then the refutation votes, each in batches of at most 20
   per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).

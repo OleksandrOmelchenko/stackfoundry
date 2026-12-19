@@ -154,7 +154,10 @@ every skill, and `verify-plumbing` checks that none is left out.
 `sh`. Skills call it by path through their preamble, not from a `bin/` on `PATH`, which only Claude Code provides and
 which keeps a plugin off claude.ai and Cowork. Standard library only, no network, JSON for every
 machine-read file. Mappings that must be deterministic (path → target, change → tests, tracker parsing) live there,
-read from the repo's JSON, never hard-coded and never restated in a skill.
+read from the repo's JSON, never hard-coded and never restated in a skill. So does bookkeeping with one right result
+(the next finding id, a marker, an **Open** banner), because several skills doing it by hand drift apart; analysis and
+judgment stay with the model. Where that line runs is in `.claude/rules/authoring.md` (*Script or template first,
+where it wins*).
 
 ## Guards
 

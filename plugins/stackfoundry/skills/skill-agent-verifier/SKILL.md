@@ -31,7 +31,8 @@ It is narrower and deeper than the `skills` area of `/stackfoundry:docs-reconcil
 
 - **No argument**: every category, then the probe.
 - **A category**: `frontmatter`, `paths`, `composition` (an agent or skill naming one that no longer exists),
-  `claude-md`, `collisions`, `orphans`, `rules`, `volatile`.
+  `claude-md`, `collisions`, `orphans`, `rules`, `volatile`, `by-hand` (a mechanical step described in prose that a
+  command or script should do, or a script or template that fixes what needs judgment; flagged only).
 - **`probe`**: only the live load probe.
 - **A skill or agent name**: that definition and every reference to or from it.
 

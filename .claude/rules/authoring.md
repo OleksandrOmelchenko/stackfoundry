@@ -45,6 +45,21 @@ paths:
 - **Git writes are the user's**, unless the user asked for that exact action in that turn.
 - Keep a skill short enough to be read in full. Split by role, not by length.
 
+## Script or template first, where it wins
+
+Use a deterministic script or a template for the steps where it is the biggest win, as long as it does not hurt the
+model's analysis, judgment or creativity.
+
+- **Script it**: a mechanical, repeated or error-prone step with one right result. Collecting, parsing, counting,
+  validating, ids and markers, rendering a file from data.
+- **Template it**: a fixed output shape that a person or another skill relies on.
+- **Leave it to the model**: analysis, trade-offs, design, severity, root cause, writing, and any step where a fixed
+  form would narrow what it notices or proposes. A template fixes the headings, never how many findings there are or
+  of what kind.
+- **Biggest win first**: a step several skills repeat, or one whose result has drifted. A one-off step stays prose.
+- Look for an existing subcommand before adding one (`stackfoundry --help`). The script returns facts; the skill says
+  what to judge in them, and never describes by hand what the command already does.
+
 ## Scripts and hooks
 
 - `scripts/stackfoundry/`: Python ≥ 3.11, standard library only, no network, JSON in and out. Each subcommand's

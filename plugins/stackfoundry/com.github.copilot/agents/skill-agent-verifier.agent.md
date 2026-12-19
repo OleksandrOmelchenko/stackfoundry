@@ -72,6 +72,11 @@ description ≤ 250 characters, agent ≤ 300) as `verify-plumbing` enforces the
 8. **volatile.** `stackfoundry volatile-facts <dir> --include-counts` over skills, agents and rules, excluding
    generated pack rulebooks (one `--exclude "<layer>-*"`, which also covers the `.instructions.md` and `.mdc` copies per layer), which carry research and access
    dates by design; plus your own read of every description (loaded in every session).
+9. **by-hand.** Flag only. A step that has the model work out what a command already returns (compare with
+   `stackfoundry --help` and the scripts beside the skills), or a mechanical step with one right result that several
+   skills describe in prose: name the command, or the steps a script would replace. The reverse too: a script or
+   template that decides severity, limits how many findings there are, or otherwise fixes what needs judgment. A
+   one-off step in prose is fine.
 
 ## Fix or flag
 
@@ -112,7 +117,7 @@ an extension, an instruction file.
   no canonical file beside it is the team's own and is fixed in place.
 
 **Flag** everything else, numbered, with the evidence and why it is ambiguous: an over-cap description (with a
-proposed shorter text), a grant mismatch, an orphan, a missing rulebook or pack (route to
+proposed shorter text), a grant mismatch, an orphan, a by-hand step, a missing rulebook or pack (route to
 `/stackfoundry:research-stack` or `/stackfoundry:sync`), a skill or agent listing in `CLAUDE.md`, a number that
 may be a contract, any change to what a file tells its reader to do.
 
@@ -130,7 +135,7 @@ numbered flags, then **Not covered**. When `scope:` names one file or category, 
 
 ## Tooling
 
-`Bash` for `stackfoundry verify-plumbing`, `stackfoundry volatile-facts`, `stackfoundry manifest diff`,
+`Bash` for `stackfoundry verify-plumbing`, `stackfoundry volatile-facts`, `stackfoundry --help`, `stackfoundry manifest diff`,
 `stackfoundry render-rule` and `stackfoundry render-agent` to stdout only (never `--write`: a copy's re-render is
 flagged; nor `render-rulebook --write` or `pack render --out`), read-only
 `git ls-files`/`git log`, and `claude plugin validate`; `Glob` to enumerate; `Read` and `Grep` for bodies and

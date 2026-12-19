@@ -3,7 +3,7 @@
 Every subcommand is read-only except `manifest record|forget` (they write .stackfoundry/manifest.lock.json),
 `pack render --out` and `render-rule|render-agent|render-rulebook --out|--write` (each writes the one file it names), and
 `extensions new|base|merge|forget` (the extension file named, its base copy and .stackfoundry/extensions/.base/),
-`gate record` (.stackfoundry/gates.json), `schedule rules --write|--rewrite` (a settings file's allow list, and its record in the git dir), `render-target --write` (the target profile named), and `side-effects` (its state file, in the repo's git dir or ~/.stackfoundry).
+`gate record` (.stackfoundry/gates.json), `tracker mark|sync --write` (the tracker named and its row in the README.md beside it), `schedule rules --write|--rewrite` (a settings file's allow list, and its record in the git dir), `render-target --write` (the target profile named), and `side-effects` (its state file, in the repo's git dir or ~/.stackfoundry).
 None makes a network call.
 """
 from __future__ import annotations
@@ -71,9 +71,25 @@ def build() -> argparse.ArgumentParser:
     b.add_argument("--json", action="store_true")
     b.set_defaults(func=backlog.main)
 
-    t = sub.add_parser("tracker", help="(read-only) check or parse a bug report or test design")
-    t.add_argument("action", choices=["check", "parse"])
-    t.add_argument("file")
+    t = sub.add_parser("tracker", help="a bug report, threat model or test design: check|parse|next-id are read-only; "
+                                       "mark|sync --write write the file and its README row")
+    tsub = t.add_subparsers(dest="action", metavar="<action>", required=True, parser_class=_Parser)
+    for action, text in (("check", "(read-only) banner, ids and markers agree; exit 1 when they do not"),
+                         ("parse", "(read-only) the tracker's items as JSON")):
+        tsub.add_parser(action, help=text).add_argument("file")
+    tn = tsub.add_parser("next-id", help="(read-only) the next id no given tracker has used")
+    tn.add_argument("--prefix", required=True, help="the id's letters, e.g. B or TD-")
+    tn.add_argument("files", nargs="+", help="trackers, folders or globs (a glob may match nothing)")
+    tm = tsub.add_parser("mark", help="set one item's marker, then the banner and index row; writes only with --write")
+    tm.add_argument("file")
+    tm.add_argument("id")
+    tm.add_argument("status", help=f"finding: {', '.join(tracker.FINDING_STATUS)}; "
+                                   f"test-design row: {', '.join(tracker.ROW_STATUS)}")
+    tm.add_argument("--note", help="test-design rows only: the text after the marker")
+    tm.add_argument("--write", action="store_true")
+    ts = tsub.add_parser("sync", help="rebuild the banner and index row from the items; writes only with --write")
+    ts.add_argument("file")
+    ts.add_argument("--write", action="store_true")
     t.set_defaults(func=tracker.main)
 
     vp = sub.add_parser("verify-plumbing", help="(read-only) static checks of skill and agent definitions")

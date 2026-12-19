@@ -42,9 +42,10 @@ Resolves each red, flaky or weak test by its **cause**. Rules: `.stackfoundry/ru
    classifies **before** editing (TEST-DEFECT · PRODUCT-DEFECT · ENV · FLAKY:<category> · SPEC-AMBIGUOUS),
    reproduces (a single run, at least ten repeats, shuffled, isolated and in the full suite), then fixes by class. A
    target with `materialized.test-fixer` gets that agent.
-4. **PRODUCT-DEFECT.** Append a finding (stable id, `file:line`, the concrete failure, a suggested fix) to the
-   latest `<docsRoot>/bug-reports/*-<target>-*.md`, or start `<date>-<target>-test-findings.md` with its index
-   row; `stackfoundry tracker check <file>`. The test **stays red**. Ask the user: fix the product now, or
+4. **PRODUCT-DEFECT.** Append a finding (`file:line`, the concrete failure, a suggested fix; its id from
+   `stackfoundry tracker next-id --prefix <the report's> "<docsRoot>/bug-reports/*-<target>-*.md"`) to the latest of
+   those reports, or start `<date>-<target>-test-findings.md` with its index row; then
+   `stackfoundry tracker sync <file> --write`. The test **stays red**. Ask the user: fix the product now, or
    quarantine (owner, linked issue, expiry, recorded ⏸ in the design). **Never quarantine without that answer.**
 5. **SPEC-AMBIGUOUS** goes to the user as a question; the design row becomes ❓. **ENV** is fixed in the
    environment or the instructions, never the test: a missing precondition is proposed as an edit to the target
@@ -52,8 +53,9 @@ Resolves each red, flaky or weak test by its **cause**. Rules: `.stackfoundry/ru
 6. **Re-gate** the scope: each fixed test passes three runs of the suite's `shuffle` command with three seeds (a
    repeat-each run for e2e suites, as their `shuffle` entry states), then the target's gate. Hand the fixed tests to
    `/stackfoundry:review-tests`. **At most two fix ↔ review loops**; then stop and report what remains.
-7. **Align the design**: ⚠️ → ✍️ (or ✅ once reviewed SOUND), ⏸ for an approved quarantine; refresh the banner and
-   index; `stackfoundry tracker check <file>`.
+7. **Align the design** with `stackfoundry tracker mark <file> <TD id> <status> --write`, which refreshes the banner
+   and index row too: ⚠️ → `written --note "<path::TestName>"` (or `sound` once reviewed SOUND), `quarantined --note
+   "<owner, issue, expiry>"` for an approved quarantine, `question` for a SPEC-AMBIGUOUS row.
 8. **Report** per test: class, root cause, what changed, the rerun evidence. Then product defects filed, questions
    open, and the gate result.
 
@@ -68,7 +70,8 @@ Resolves each red, flaky or weak test by its **cause**. Rules: `.stackfoundry/ru
 
 ## Tooling
 
-- `Bash`: the gate and shuffle commands from targets.json; `stackfoundry tracker check`.
+- `Bash`: the gate and shuffle commands from targets.json; `stackfoundry tracker next-id`,
+  `stackfoundry tracker sync --write`, `stackfoundry tracker mark --write`.
 - `Agent` with `subagent_type: "stackfoundry:test-fixer"`, one cluster at a time.
 - `AskUserQuestion` for product-defect, quarantine and ambiguity decisions.
 - `Edit`/`Write` the bug report (template `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report.md`, format

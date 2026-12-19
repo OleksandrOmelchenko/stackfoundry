@@ -44,7 +44,7 @@ So:
 | *paths* | just those files | `git diff HEAD -- <paths>`, plus any untracked among them |
 
 `--into <report>` merges the result into that bug report instead of starting a dated one (fix-loop uses it): new ids
-after the report's highest, never reused, ⬜ OPEN markers, the **Open** banner kept current, a finding already in the
+from `stackfoundry tracker next-id` on that report, never reused, ⬜ OPEN markers, the **Open** banner kept current, a finding already in the
 report merged into it rather than filed twice. A caller may name, with each path, the regions it changed (a function,
 a section); they go into every brief's `scope:` beside the file, since an uncommitted file's diff holds other work too.
 
@@ -96,7 +96,9 @@ says so. Effort: the user's words win, else the repo's `defaultEffort` (`stackfo
    **Judgment calls** (wide-blast-radius renames, "these look alike but change for different reasons", anything
    needing product intent) go in their own section for a human.
 7. **Persist** when a 🔴 or 🟡 survives: `<docsRoot>/bug-reports/<date>-<slug>-review.md` from the template, or the
-   `--into` report (where every surviving finding goes, 🔵 included), ids new and never reused, ⬜ OPEN markers, the **Open** banner; `stackfoundry tracker check <file>`; its README row.
+   `--into` report (where every surviving finding goes, 🔵 included), ids new and never reused (`stackfoundry tracker next-id --prefix <B, or the report's own> <file or glob of the
+   reports they must not repeat>`), ⬜ OPEN markers, its README row when it has none; then
+   `stackfoundry tracker sync <file> --write` fills the **Open** banner and the row's open ids.
    A clean result stays in chat: "three reviewers, nothing above 🔵" is a real result. Never manufacture findings.
 
 ## Applying
@@ -115,7 +117,7 @@ Markers then flip through `/stackfoundry:fix-verify <target> --report <path>`.
 ## Tooling
 
 - `Bash`: `git diff`, `git ls-files --others --exclude-standard`, `gh pr view`/`gh pr diff`, `stackfoundry
-  change-targets`, the gate commands (none when given `gate:`), `stackfoundry tracker check`.
+  change-targets`, the gate commands (none when given `gate:`), `stackfoundry tracker next-id`, `stackfoundry tracker sync --write`.
 - `Agent`: `subagent_type: "stackfoundry:change-reviewer"`, `"stackfoundry:bug-hunter"`,
   `"stackfoundry:ui-craft-reviewer"` for UI diffs, and each specialist, in batches of at most 20 per message
   (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`). Their reports return to

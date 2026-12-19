@@ -70,14 +70,15 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
    votes per finding, batched as in step 5, and the finding survives on two. Quick may refute by reading the code yourself. Drop what
    does not survive; downgrade what could not be settled to 🟡 with the reason.
 7. **Persist.** Merge across categories and against the prior report: dedupe (independent agreement is signal,
-   say so), keep a re-found finding's id, give new ones the next id never used in the target's reports. Write
+   say so), keep a re-found finding's id, number new ones from `stackfoundry tracker next-id --prefix <B, or the
+   reports' own> "<docsRoot>/bug-reports/*-<target>-*.md"`. Write
    `<docsRoot>/bug-reports/<date>-<target>-<mode>.md` (date in `targets.json` → `timezone`: `stackfoundry today`)
-   from the template, or merge into `--into`: the **Open** banner lists open ids by severity, findings 🔴 → 🟡 →
+   from the template, or merge into `--into`: findings 🔴 → 🟡 →
    🔵 each ⬜ OPEN with `file:line`, category, concrete failure and fix; carried-forward markers kept; 🟢 clean
-   areas; what to fix first; Not covered (categories not reached, gate steps skipped). Run
-   `stackfoundry tracker check <file>` and fix until clean. Add or refresh its row in `<docsRoot>/bug-reports/
-   README.md` (state word open / partial / closed and the open ids), creating the README from its template if
-   absent.
+   areas; what to fix first; Not covered (categories not reached, gate steps skipped). Add
+   its row to `<docsRoot>/bug-reports/README.md` when it has none (state word open / partial / closed), creating the
+   README from its template if absent. Then `stackfoundry tracker sync <file> --write` fills the **Open** banner and
+   the row's open ids from the findings; fix what it still reports.
 8. **Report** in chat: the ranked summary, the path, and the next step (`/stackfoundry:fix-verify <target>
    --report <path>` once fixes land).
 
@@ -92,7 +93,7 @@ never fixes. Report format: `${CLAUDE_PLUGIN_ROOT}/reference/trackers/bug-report
 ## Tooling
 
 - `Bash`: `stackfoundry change-targets`, the target's lint and build (none when given `gate:`), `stackfoundry
-  tracker check`, `stackfoundry today`.
+  tracker next-id`, `stackfoundry tracker sync --write`, `stackfoundry today`.
 - `Agent` with `subagent_type: "stackfoundry:bug-hunter"`: one per category, then the refutation votes, each in
   batches of at most 20 per message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).
 - `Read`/`Grep`/`Glob` for the profile, rulebooks, prior reports and quick refutations.

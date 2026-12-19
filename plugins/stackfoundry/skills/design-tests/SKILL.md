@@ -58,8 +58,9 @@ assumes an expected value the sources don't state. Rules: `.stackfoundry/rules/t
    each other are a question, never a choice. When few questions block high-risk rows, ask them now
    (`AskUserQuestion`) and fill the answers in as the oracle ("user, <date>"); otherwise leave them ❓.
 7. **Persist** `<docsRoot>/test-designs/<date>-<target>-<area>.md` (date in `targets.json` → `timezone`) and its
-   index row in `<docsRoot>/test-designs/README.md`, creating the README from its template if absent. The banner
-   lists open ids and questions, never tallies. Run `stackfoundry tracker check <file>` and fix until it is clean.
+   index row in `<docsRoot>/test-designs/README.md`, creating the README from its template if absent. The
+   banner's **Questions** part is yours; `stackfoundry tracker sync <file> --write` fills its open ids and the index
+   row. Fix what it still reports.
 8. **Report** in chat: the path, counts per technique and layer (chat only, never in the file), the top-risk rows,
    the open questions, and the next step `/stackfoundry:write-tests <target> --design <path>`.
 
@@ -69,7 +70,7 @@ Writes only the design file and its index row. Never a test, product code, or a 
 
 ## Tooling
 
-- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker check`. `Read`/`Grep`/`Glob` for sources and the
+- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker sync --write`. `Read`/`Grep`/`Glob` for sources and the
   test inventory.
 - `Agent` with `subagent_type: "stackfoundry:test-designer"`, one per sub-area, in batches of at most 20 per
   message (`${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`).

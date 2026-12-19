@@ -51,8 +51,8 @@ step is an existing skill; this one fixes their order, what runs in parallel and
    `gate:` the results for its files' targets, read-only and in parallel (the 20-agent limit counts across them
    all). Handed `gate:`, no hunt builds after its dispatch, so one target's build never runs while another's hunters
    read. All
-   merged into **one** `<docsRoot>/bug-reports/<date>-<slug>-diff.md` (stable ids, ⬜ markers, the **Open** banner,
-   its README row; `stackfoundry tracker check`).
+   merged into **one** `<docsRoot>/bug-reports/<date>-<slug>-diff.md` (stable ids, ⬜ markers,
+   its README row; `stackfoundry tracker sync <file> --write` fills the **Open** banner and the row).
 4. **Fix** through `/stackfoundry:fix-loop --report <report> --rounds 2 --fix cheap`: every 🔴 and 🟡 and the cheap
    🔵, each confirmed against the code first, verified by `/stackfoundry:fix-verify`, and what the fixes changed
    reviewed and hunted again. What needs a decision stays open with a **Needs you:** line. The loop asks only
@@ -82,6 +82,6 @@ rules are `${CLAUDE_PLUGIN_ROOT}/reference/parallel-runs.md`. Tell every sub-age
 
 - `Skill` → each `stackfoundry:<skill>` named above, in the step order.
 - `Agent` through those skills, plus the specialists `change-targets` names in step 3, in the same batches: read-only fan-outs in batches of at most 20 per message, builders one per message, waiting for each.
-- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker check`, the gate commands (step 3's results handed
+- `Bash`: `stackfoundry change-targets`, `stackfoundry tracker sync --write`, the gate commands (step 3's results handed
   to each bug-hunt as `gate:`). `Edit` for fixes and
   marker-adjacent notes. `AskUserQuestion` for decisions and before stopping a service.
